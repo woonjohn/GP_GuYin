@@ -1,6 +1,5 @@
 // ============================================================
 //  Gu Yin - BMCS2173 Graphics Programming Assignment
-//  Built on course template (Windows API + OpenGL, no GLUT)
 //
 //  CONTROLS:
 //    Mouse left-drag          : Orbit camera (yaw / pitch)
@@ -13,6 +12,8 @@
 //    2                        : Trigger attack animation (one swing)
 //    H                        : Toggle halo spin
 //    C                        : Cycle robe colour (white -> red -> blue)
+//    T                        : Toggle texture on/off (robe + armour)
+//    X                        : Toggle shadow on/off
 //    L                        : Toggle lighting on / off
 //    Space                    : Reset all poses to default
 //    Esc                      : Exit
@@ -66,6 +67,58 @@ int   robeColour = 0;        // 0=white  1=red  2=blue
 bool  lightOn = true;
 
 // ============================================================
+//  Texture  (Practical 7)
+//  Two BMP textures: fabric for robe, metal for armour
+//  Place these .bmp files in the same folder as your .exe
+//    robe_fabric.bmp   - any white/silver fabric image
+//    armour_metal.bmp  - any metal/steel image
+// ============================================================
+GLuint texRobe = 0;
+GLuint texArmour = 0;
+int    texMode = 0;   // 0=textured  1=colour only  (T key cycles)
+
+GLuint loadBMP(const char* filename)
+{
+    HBITMAP hBMP = (HBITMAP)LoadImageA(
+        NULL, filename, IMAGE_BITMAP, 0, 0,
+        LR_LOADFROMFILE | LR_CREATEDIBSECTION);
+
+    if (!hBMP) return 0;   // file not found - app still runs untextured
+
+    BITMAP bmp;
+    GetObject(hBMP, sizeof(BITMAP), &bmp);
+
+    GLuint texID;
+    glGenTextures(1, &texID);
+    glBindTexture(GL_TEXTURE_2D, texID);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB,
+        bmp.bmWidth, bmp.bmHeight,
+        0, GL_BGR_EXT, GL_UNSIGNED_BYTE, bmp.bmBits);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    DeleteObject(hBMP);
+    return texID;
+}
+
+// ============================================================
+//  Shadow  (Practical 8 - squish projection shadow on y=0)
+// ============================================================
+GLfloat lightPos[4] = { 3.0f, 6.0f, 4.0f, 1.0f };
+bool    shadowOn = false;   // X key toggles shadow //Initially = false
+
+void buildShadowMatrix(GLfloat m[16], float lx, float ly, float lz)
+{
+    // Plane y=0, squish matrix from Practical 8 notes (column-major)
+    m[0] = ly;  m[4] = -lx;  m[8] = 0;   m[12] = 0;
+    m[1] = 0;   m[5] = 0;   m[9] = 0;   m[13] = 0;
+    m[2] = 0;   m[6] = -lz;  m[10] = ly;  m[14] = 0;
+    m[3] = 0;   m[7] = -1;   m[11] = 0;   m[15] = 0;
+}
+
+// ============================================================
 //  Window dimensions
 // ============================================================
 int winW = 800;
@@ -85,7 +138,8 @@ void setRobeColour()
     {
     case 0: glColor3f(0.92f, 0.93f, 0.96f); break;  // white-silver
     case 1: glColor3f(0.80f, 0.10f, 0.10f); break;  // antagonist red
-    case 2: glColor3f(0.35f, 0.60f, 0.85f); break;  // ice blue
+    case 2: glColor3f(0.22f, 0.54f, 0.41f); break;  // emerald green
+    case 3: glColor3f(0.35f, 0.60f, 0.85f); break;  // ice blue
     }
 }
 
@@ -131,12 +185,11 @@ void setLighting()
     GLfloat ambLight[] = { 0.15f, 0.15f, 0.25f, 1.0f };
     GLfloat diffLight[] = { 0.85f, 0.90f, 1.00f, 1.0f };
     GLfloat specLight[] = { 1.00f, 1.00f, 1.00f, 1.0f };
-    GLfloat lightPos[] = { 3.0f,  6.0f,  4.0f,  1.0f };
 
     glLightfv(GL_LIGHT0, GL_AMBIENT, ambLight);
     glLightfv(GL_LIGHT0, GL_DIFFUSE, diffLight);
     glLightfv(GL_LIGHT0, GL_SPECULAR, specLight);
-    glLightfv(GL_LIGHT0, GL_POSITION, lightPos);
+    glLightfv(GL_LIGHT0, GL_POSITION, lightPos);  // uses global lightPos
 
     glEnable(GL_LIGHT0);
     glEnable(GL_LIGHTING);
@@ -165,8 +218,23 @@ void applyCamera()
 }
 
 // ============================================================
-//  Draw a simple flat quad panel (used for robe / armour)
-//  w = half-width, h = half-height, z = depth offset
+//  Draw a quad panel WITH texture coordinates  (Practical 7)
+//  w=half-width, h=half-height, z=depth offset
+//  Call glBindTexture before this, glDisable(GL_TEXTURE_2D) after.
+// ============================================================
+void drawPanelTextured(float w, float h, float z)
+{
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 0.0f, 1.0f);
+    glTexCoord2f(0.0f, 0.0f); glVertex3f(-w, -h, z);
+    glTexCoord2f(1.0f, 0.0f); glVertex3f(w, -h, z);
+    glTexCoord2f(1.0f, 1.0f); glVertex3f(w, h, z);
+    glTexCoord2f(0.0f, 1.0f); glVertex3f(-w, h, z);
+    glEnd();
+}
+
+// ============================================================
+//  Draw a flat quad panel (no texture, used for trim etc.)
 // ============================================================
 void drawPanel(float w, float h, float z)
 {
@@ -201,39 +269,99 @@ void drawScale(float x, float y, float z)
 //  Draw one floating dagger
 //  angle = orbit angle in degrees, radius = orbit radius
 // ============================================================
-void drawDagger(float orbitAngle, float radius, bool isRed)
+//void drawDagger(float orbitAngle, float radius, bool isRed)
+//{
+//    glPushMatrix();
+//    // Orbit around character's torso
+//    glTranslatef(
+//        sinf(orbitAngle * PI / 180.0f) * radius,
+//        2.2f,
+//        cosf(orbitAngle * PI / 180.0f) * radius
+//    );
+//    glRotatef(orbitAngle + 90.0f, 0.0f, 1.0f, 0.0f); // face tangent
+//    glRotatef(30.0f, 1.0f, 0.0f, 0.0f);               // slight tilt
+//
+//    if (isRed)
+//        glColor3f(0.85f, 0.10f, 0.10f);
+//    else
+//        glColor3f(0.90f, 0.92f, 0.95f);
+//
+//    // Blade (thin elongated pyramid using triangles)
+//    glBegin(GL_TRIANGLES);
+//    glNormal3f(0.0f, 0.0f, 1.0f);
+//    glVertex3f(0.00f, 0.30f, 0.0f);  // tip
+//    glVertex3f(-0.03f, -0.15f, 0.0f);
+//    glVertex3f(0.03f, -0.15f, 0.0f);
+//    glEnd();
+//
+//    // Handle
+//    glColor3f(0.40f, 0.35f, 0.25f);
+//    glBegin(GL_QUADS);
+//    glVertex3f(-0.025f, -0.15f, 0.005f);
+//    glVertex3f(0.025f, -0.15f, 0.005f);
+//    glVertex3f(0.025f, -0.25f, 0.005f);
+//    glVertex3f(-0.025f, -0.25f, 0.005f);
+//    glEnd();
+//    glPopMatrix();
+//}
+
+// ============================================================
+//  Draw one large floating elemental sword
+// ============================================================
+void drawSword(float orbitAngle, float radius)
 {
     glPushMatrix();
-    // Orbit around character's torso
+
+    // 1. Orbit around character's torso (pushed out a bit further)
     glTranslatef(
         sinf(orbitAngle * PI / 180.0f) * radius,
-        2.2f,
+        2.0f, // Slightly lower so it covers more of the body profile
         cosf(orbitAngle * PI / 180.0f) * radius
     );
-    glRotatef(orbitAngle + 90.0f, 0.0f, 1.0f, 0.0f); // face tangent
-    glRotatef(30.0f, 1.0f, 0.0f, 0.0f);               // slight tilt
 
-    if (isRed)
-        glColor3f(0.85f, 0.10f, 0.10f);
-    else
-        glColor3f(0.90f, 0.92f, 0.95f);
+    // 2. Face tangent to the orbit, then tilt the blade forward
+    glRotatef(orbitAngle + 90.0f, 0.0f, 1.0f, 0.0f);
+    glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
 
-    // Blade (thin elongated pyramid using triangles)
+    // --- BLADE ---
+    setRobeColour(); // Blade glows with the current robe element colour
+
     glBegin(GL_TRIANGLES);
+    // Front face
     glNormal3f(0.0f, 0.0f, 1.0f);
-    glVertex3f(0.00f, 0.30f, 0.0f);  // tip
-    glVertex3f(-0.03f, -0.15f, 0.0f);
-    glVertex3f(0.03f, -0.15f, 0.0f);
+    glVertex3f(0.00f, 0.85f, 0.01f);   // Tip (much taller now)
+    glVertex3f(-0.07f, 0.00f, 0.01f);  // Base Left
+    glVertex3f(0.07f, 0.00f, 0.01f);   // Base Right
+    // Back face
+    glNormal3f(0.0f, 0.0f, -1.0f);
+    glVertex3f(0.00f, 0.85f, -0.01f);
+    glVertex3f(0.07f, 0.00f, -0.01f);
+    glVertex3f(-0.07f, 0.00f, -0.01f);
     glEnd();
 
-    // Handle
-    glColor3f(0.40f, 0.35f, 0.25f);
-    glBegin(GL_QUADS);
-    glVertex3f(-0.025f, -0.15f, 0.005f);
-    glVertex3f(0.025f, -0.15f, 0.005f);
-    glVertex3f(0.025f, -0.25f, 0.005f);
-    glVertex3f(-0.025f, -0.25f, 0.005f);
-    glEnd();
+    // --- GUARD (Crossbar) ---
+    glColor3f(0.80f, 0.68f, 0.28f); // Gold
+    glPushMatrix();
+    glTranslatef(0.0f, 0.0f, 0.0f);
+    glScalef(0.25f, 0.05f, 0.05f);
+    drawPanel(1.0f, 1.0f, 0.0f); // Re-using your flat quad helper
+    glPopMatrix();
+
+    // --- HANDLE (Grip) ---
+    glColor3f(0.15f, 0.15f, 0.18f); // Dark grip
+    glPushMatrix();
+    glTranslatef(0.0f, -0.20f, 0.0f);
+    glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+    gluCylinder(quad, 0.025f, 0.025f, 0.20f, 8, 2);
+    glPopMatrix();
+
+    // --- POMMEL (Base of handle) ---
+    glColor3f(0.80f, 0.68f, 0.28f); // Gold
+    glPushMatrix();
+    glTranslatef(0.0f, -0.20f, 0.0f);
+    gluSphere(quad, 0.04f, 10, 8);
+    glPopMatrix();
+
     glPopMatrix();
 }
 
@@ -406,12 +534,24 @@ void drawCharacter()
     gluCylinder(quad, 0.28f, 0.22f, 0.70f, 12, 6);
     glPopMatrix();
 
-    // Chest armour plate (front quad)
-    glColor3f(0.60f, 0.65f, 0.72f);
+    // Chest armour plate (front quad) - metal texture if available
+    bool useArmourTex = (texMode == 0 && texArmour != 0);
+    if (useArmourTex)
+    {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texArmour);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else
+        glColor3f(0.60f, 0.65f, 0.72f);
+
     glPushMatrix();
     glTranslatef(0.0f, 2.25f, 0.26f);
-    drawPanel(0.22f, 0.25f, 0.0f);
+    useArmourTex ? drawPanelTextured(0.22f, 0.25f, 0.0f)
+        : drawPanel(0.22f, 0.25f, 0.0f);
     glPopMatrix();
+
+    if (useArmourTex) glDisable(GL_TEXTURE_2D);
 
     // Scale armour rows on chest (Member A: add more rows)
     glColor3f(0.55f, 0.60f, 0.68f);
@@ -442,36 +582,51 @@ void drawCharacter()
     glPopMatrix();
 
     // ================================================
-    //  ROBE PANELS  (customisable colour)
+    //  ROBE PANELS  (Practical 7 - texture mapped)
+    //  texMode 0 = textured, 1 = colour only
     // ================================================
     setRobeColour();
     glRotatef(idleRobeSwing, 0.0f, 1.0f, 0.0f);
 
+    bool useRobeTex = (texMode == 0 && texRobe != 0);
+    if (useRobeTex)
+    {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texRobe);
+        //glColor3f(1.0f, 1.0f, 1.0f); // white so texture shows true colour // OR remove glColor call if texture is GRAYSCALED, so color can override
+    }
+
     // Front robe
     glPushMatrix();
     glTranslatef(0.0f, 1.30f, 0.20f);
-    drawPanel(0.30f, 0.90f, 0.0f);
+    useRobeTex ? drawPanelTextured(0.30f, 0.90f, 0.0f)
+        : drawPanel(0.30f, 0.90f, 0.0f);
     glPopMatrix();
     // Back robe
     glPushMatrix();
     glTranslatef(0.0f, 1.30f, -0.20f);
     glRotatef(180.0f, 0.0f, 1.0f, 0.0f);
-    drawPanel(0.30f, 0.90f, 0.0f);
+    useRobeTex ? drawPanelTextured(0.30f, 0.90f, 0.0f)
+        : drawPanel(0.30f, 0.90f, 0.0f);
     glPopMatrix();
-    // Left side robe (longer, flows down)
+    // Left side robe
     glPushMatrix();
     glTranslatef(-0.22f, 1.10f, 0.0f);
     glRotatef(-90.0f, 0.0f, 1.0f, 0.0f);
-    drawPanel(0.22f, 1.10f, 0.0f);
+    useRobeTex ? drawPanelTextured(0.22f, 1.10f, 0.0f)
+        : drawPanel(0.22f, 1.10f, 0.0f);
     glPopMatrix();
     // Right side robe
     glPushMatrix();
     glTranslatef(0.22f, 1.10f, 0.0f);
     glRotatef(90.0f, 0.0f, 1.0f, 0.0f);
-    drawPanel(0.22f, 1.10f, 0.0f);
+    useRobeTex ? drawPanelTextured(0.22f, 1.10f, 0.0f)
+        : drawPanel(0.22f, 1.10f, 0.0f);
     glPopMatrix();
 
-    // Gold trim on robe edges
+    if (useRobeTex) glDisable(GL_TEXTURE_2D);
+
+    // Gold trim on robe edges (never textured - always gold colour)
     glColor3f(0.80f, 0.68f, 0.28f);
     glPushMatrix();
     glTranslatef(0.0f, 0.40f, 0.21f);
@@ -543,9 +698,16 @@ void drawCharacter()
     //  3 daggers orbit at different angles
     // ================================================
     // Dagger orbits use haloAngle so they move with time
-    drawDagger(haloAngle, 0.65f, true);   // red
-    drawDagger(haloAngle + 120.0f, 0.65f, false);  // white
-    drawDagger(haloAngle + 240.0f, 0.65f, true);   // red
+    //drawDagger(haloAngle, 0.65f, true);   // red
+    //drawDagger(haloAngle + 120.0f, 0.65f, false);  // white
+    //drawDagger(haloAngle + 240.0f, 0.65f, true);   // red
+
+    // ================================================
+    //  FLOATING SWORDS
+    //  2 large swords orbiting exactly opposite each other
+    // ================================================
+    drawSword(haloAngle, 0.90f);           // Sword 1
+    drawSword(haloAngle + 180.0f, 0.90f);  // Sword 2 (Opposite side)
 
     glPopMatrix(); // end root transform
 }
@@ -635,12 +797,35 @@ void display()
 
     // --- Re-place light in world space after camera ---
     if (lightOn)
-    {
-        GLfloat lightPos[] = { 3.0f, 6.0f, 4.0f, 1.0f };
         glLightfv(GL_LIGHT0, GL_POSITION, lightPos);
-    }
 
     drawGround();
+
+    // ---- Shadow  (Practical 8 - squish projection) ----
+    if (shadowOn)
+    {
+        GLfloat shadowMat[16];
+        buildShadowMatrix(shadowMat, lightPos[0], lightPos[1], lightPos[2]);
+
+        glDisable(GL_LIGHTING);
+        glDisable(GL_TEXTURE_2D);
+
+        glPushMatrix();
+        glTranslatef(0.0f, 0.01f, 0.0f); // tiny lift to avoid z-fighting with ground
+        glMultMatrixf(shadowMat);         // apply squish transform
+
+        glColor4f(0.0f, 0.0f, 0.0f, 0.5f); // semi-transparent black shadow
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+        drawCharacter();   // draw character again - squished flat = shadow
+
+        glDisable(GL_BLEND);
+        glPopMatrix();
+
+        if (lightOn) glEnable(GL_LIGHTING);
+    }
+
     drawCharacter();
 }
 
@@ -705,7 +890,13 @@ LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam
 
             // Customisation
         case 'C':
-            robeColour = (robeColour + 1) % 3;
+            robeColour = (robeColour + 1) % 4;
+            break;
+        case 'T':   // cycle texture mode (Practical 7)
+            texMode = (texMode + 1) % 2;
+            break;
+        case 'X':   // toggle shadow (Practical 8)
+            shadowOn = !shadowOn;
             break;
         case 'L':
             lightOn = !lightOn;
@@ -722,6 +913,8 @@ LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam
             idleOn = true;
             haloSpinOn = true;
             robeColour = 0;
+            texMode = 0;
+            shadowOn = false; //Setted false cuz buggy now 10.33am 14/4
             camYaw = 30.0f;
             camPitch = 20.0f;
             camDist = 8.0f;
@@ -847,6 +1040,14 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow)
     quad = gluNewQuadric();
     gluQuadricDrawStyle(quad, GLU_FILL);
     gluQuadricNormals(quad, GLU_SMOOTH);  // essential for lighting
+
+    // Load BMP textures 
+    // App runs fine without them - just untextured
+    glEnable(GL_TEXTURE_2D);
+    texRobe = loadBMP("Assets/robe_fabric.bmp");
+    texArmour = loadBMP("Assets/armour_metal.bmp");
+    glDisable(GL_TEXTURE_2D);
+
     setLighting();
     setProjection();
 
@@ -869,6 +1070,8 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow)
     }
 
     // Cleanup
+    if (texRobe)   glDeleteTextures(1, &texRobe);
+    if (texArmour) glDeleteTextures(1, &texArmour);
     gluDeleteQuadric(quad);
     wglMakeCurrent(NULL, NULL);
     wglDeleteContext(hglrc);
