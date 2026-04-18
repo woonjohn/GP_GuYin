@@ -308,61 +308,557 @@ void drawScale(float x, float y, float z)
 // ============================================================
 //  Draw one large floating elemental sword
 // ============================================================
-void drawSword(float orbitAngle, float radius)
+// ============================================================
+//  3D SWORD DRAWING FUNCTIONS
+//  All swords now use proper 3D geometry with side faces.
+//  Tip points DOWNWARD (blade extends in -Y direction).
+//  Kept all 4 elemental concepts: Fire, Nature, Ice, Spirit.
+// ============================================================
+
+// Helper: draw a 3D box centered at origin, dimensions w x h x d
+void drawBox(float w, float h, float d)
+{
+    float hw = w * 0.5f, hh = h * 0.5f, hd = d * 0.5f;
+    glBegin(GL_QUADS);
+    // Front
+    glNormal3f(0, 0, 1);
+    glVertex3f(-hw, -hh, hd); glVertex3f(hw, -hh, hd);
+    glVertex3f(hw, hh, hd); glVertex3f(-hw, hh, hd);
+    // Back
+    glNormal3f(0, 0, -1);
+    glVertex3f(hw, -hh, -hd); glVertex3f(-hw, -hh, -hd);
+    glVertex3f(-hw, hh, -hd); glVertex3f(hw, hh, -hd);
+    // Left
+    glNormal3f(-1, 0, 0);
+    glVertex3f(-hw, -hh, -hd); glVertex3f(-hw, -hh, hd);
+    glVertex3f(-hw, hh, hd); glVertex3f(-hw, hh, -hd);
+    // Right
+    glNormal3f(1, 0, 0);
+    glVertex3f(hw, -hh, hd); glVertex3f(hw, -hh, -hd);
+    glVertex3f(hw, hh, -hd); glVertex3f(hw, hh, hd);
+    // Top
+    glNormal3f(0, 1, 0);
+    glVertex3f(-hw, hh, hd); glVertex3f(hw, hh, hd);
+    glVertex3f(hw, hh, -hd); glVertex3f(-hw, hh, -hd);
+    // Bottom
+    glNormal3f(0, -1, 0);
+    glVertex3f(-hw, -hh, -hd); glVertex3f(hw, -hh, -hd);
+    glVertex3f(hw, -hh, hd); glVertex3f(-hw, -hh, hd);
+    glEnd();
+}
+
+// Helper: draw a 3D tapered prism (blade shape) - base at y=0, tip at y=length
+//   baseW/baseD = width/depth at base, tipW/tipD = width/depth at tip
+void drawBladePrism(float baseW, float baseD, float tipW, float tipD, float length)
+{
+    float bx = baseW * 0.5f, bz = baseD * 0.5f;
+    float tx = tipW * 0.5f, tz = tipD * 0.5f;
+    glBegin(GL_QUADS);
+    // Front face
+    glNormal3f(0, 0, 1);
+    glVertex3f(-bx, 0, bz); glVertex3f(bx, 0, bz);
+    glVertex3f(tx, length, tz); glVertex3f(-tx, length, tz);
+    // Back face
+    glNormal3f(0, 0, -1);
+    glVertex3f(bx, 0, -bz); glVertex3f(-bx, 0, -bz);
+    glVertex3f(-tx, length, -tz); glVertex3f(tx, length, -tz);
+    // Left face
+    glNormal3f(-1, 0, 0);
+    glVertex3f(-bx, 0, -bz); glVertex3f(-bx, 0, bz);
+    glVertex3f(-tx, length, tz); glVertex3f(-tx, length, -tz);
+    // Right face
+    glNormal3f(1, 0, 0);
+    glVertex3f(bx, 0, bz); glVertex3f(bx, 0, -bz);
+    glVertex3f(tx, length, -tz); glVertex3f(tx, length, tz);
+    glEnd();
+    // Base cap
+    glBegin(GL_QUADS);
+    glNormal3f(0, -1, 0);
+    glVertex3f(-bx, 0, bz); glVertex3f(-bx, 0, -bz);
+    glVertex3f(bx, 0, -bz); glVertex3f(bx, 0, bz);
+    glEnd();
+    // Tip cap
+    glBegin(GL_QUADS);
+    glNormal3f(0, 1, 0);
+    glVertex3f(-tx, length, tz); glVertex3f(tx, length, tz);
+    glVertex3f(tx, length, -tz); glVertex3f(-tx, length, -tz);
+    glEnd();
+}
+
+// Helper: draw a 3D diamond-tapered blade (widest in middle)
+//   goes from y=0 to y=length, widest at y=midY
+void drawLeafBlade(float baseW, float midW, float baseD, float length, float midY)
+{
+    // Lower half: base -> mid
+    float bx = baseW * 0.5f, mx = midW * 0.5f, bz = baseD * 0.5f;
+    glBegin(GL_QUADS);
+    glNormal3f(0, 0, 1);
+    glVertex3f(-bx, 0, bz); glVertex3f(bx, 0, bz);
+    glVertex3f(mx, midY, bz); glVertex3f(-mx, midY, bz);
+    glNormal3f(0, 0, -1);
+    glVertex3f(bx, 0, -bz); glVertex3f(-bx, 0, -bz);
+    glVertex3f(-mx, midY, -bz); glVertex3f(mx, midY, -bz);
+    glNormal3f(-1, 0, 0);
+    glVertex3f(-bx, 0, -bz); glVertex3f(-bx, 0, bz);
+    glVertex3f(-mx, midY, bz); glVertex3f(-mx, midY, -bz);
+    glNormal3f(1, 0, 0);
+    glVertex3f(bx, 0, bz); glVertex3f(bx, 0, -bz);
+    glVertex3f(mx, midY, -bz); glVertex3f(mx, midY, bz);
+    glEnd();
+    // Upper half: mid -> tip
+    glBegin(GL_TRIANGLES);
+    glNormal3f(0, 0, 1);
+    glVertex3f(-mx, midY, bz); glVertex3f(mx, midY, bz); glVertex3f(0, length, 0);
+    glNormal3f(0, 0, -1);
+    glVertex3f(mx, midY, -bz); glVertex3f(-mx, midY, -bz); glVertex3f(0, length, 0);
+    glNormal3f(-1, 0, 0);
+    glVertex3f(-mx, midY, -bz); glVertex3f(-mx, midY, bz); glVertex3f(0, length, 0);
+    glNormal3f(1, 0, 0);
+    glVertex3f(mx, midY, bz); glVertex3f(mx, midY, -bz); glVertex3f(0, length, 0);
+    glEnd();
+    // Base cap
+    glBegin(GL_QUADS);
+    glNormal3f(0, -1, 0);
+    glVertex3f(-bx, 0, bz); glVertex3f(-bx, 0, -bz);
+    glVertex3f(bx, 0, -bz); glVertex3f(bx, 0, bz);
+    glEnd();
+}
+
+// ============================================================
+//  FIRE SWORD (Red) - Long thin blade, flame guard, tip DOWN
+// ============================================================
+void drawFireSword(float orbitAngle, float radius)
 {
     glPushMatrix();
-
-    // 1. Orbit around character's torso (pushed out a bit further)
     glTranslatef(
         sinf(orbitAngle * PI / 180.0f) * radius,
-        2.0f, // Slightly lower so it covers more of the body profile
+        2.0f,
         cosf(orbitAngle * PI / 180.0f) * radius
     );
-
-    // 2. Face tangent to the orbit, then tilt the blade forward
     glRotatef(orbitAngle + 90.0f, 0.0f, 1.0f, 0.0f);
+    // Tip points DOWN: rotate 180 so blade goes -Y
+    glRotatef(180.0f, 0.0f, 0.0f, 1.0f);
     glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
 
-    // --- BLADE ---
-    applyElementColour(); // Blade glows with the current robe element colour
+    // --- BLADE: Long 3D tapered prism, deep red ---
+    glColor3f(0.85f, 0.10f, 0.03f);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.05f, 0.0f); // blade starts just above guard
+    drawBladePrism(0.06f, 0.025f, 0.002f, 0.002f, 1.40f);
+    glPopMatrix();
 
-    glBegin(GL_TRIANGLES);
-    // Front face
-    glNormal3f(0.0f, 0.0f, 1.0f);
-    glVertex3f(0.00f, 0.85f, 0.01f);   // Tip (much taller now)
-    glVertex3f(-0.07f, 0.00f, 0.01f);  // Base Left
-    glVertex3f(0.07f, 0.00f, 0.01f);   // Base Right
-    // Back face
-    glNormal3f(0.0f, 0.0f, -1.0f);
-    glVertex3f(0.00f, 0.85f, -0.01f);
-    glVertex3f(0.07f, 0.00f, -0.01f);
-    glVertex3f(-0.07f, 0.00f, -0.01f);
+    // Blade edge highlight strip (bright orange center ridge)
+    glColor3f(1.00f, 0.55f, 0.10f);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.05f, 0.0f);
+    drawBladePrism(0.010f, 0.030f, 0.001f, 0.030f, 1.40f); // thin bright strip
+    glPopMatrix();
+
+    // --- FLAME TONGUES: 3D flame spikes along blade sides ---
+    glColor3f(1.0f, 0.35f, 0.04f);
+    for (int f = 0; f < 5; f++)
+    {
+        float fy = 0.20f + f * 0.22f;
+        float side = (f % 2 == 0) ? 1.0f : -1.0f;
+        glPushMatrix();
+        glTranslatef(side * 0.05f, fy, 0.0f);
+        glRotatef(side * -40.0f, 0.0f, 0.0f, 1.0f);
+        drawBladePrism(0.055f, 0.018f, 0.001f, 0.010f, 0.14f);
+        glPopMatrix();
+        // inner brighter core
+        glColor3f(1.0f, 0.70f, 0.20f);
+        glPushMatrix();
+        glTranslatef(side * 0.04f, fy + 0.02f, 0.0f);
+        glRotatef(side * -40.0f, 0.0f, 0.0f, 1.0f);
+        drawBladePrism(0.022f, 0.010f, 0.001f, 0.008f, 0.09f);
+        glPopMatrix();
+        glColor3f(1.0f, 0.35f, 0.04f);
+    }
+
+    // --- GUARD: Wide 3D gold crossguard with curved wing knobs ---
+    glColor3f(0.85f, 0.62f, 0.10f);
+    // Main bar
+    drawBox(0.55f, 0.07f, 0.07f);
+    // Left wing
+    glPushMatrix();
+    glTranslatef(-0.22f, 0.06f, 0.0f);
+    glRotatef(25.0f, 0.0f, 0.0f, 1.0f);
+    drawBox(0.16f, 0.055f, 0.055f);
+    glPopMatrix();
+    // Right wing
+    glPushMatrix();
+    glTranslatef(0.22f, 0.06f, 0.0f);
+    glRotatef(-25.0f, 0.0f, 0.0f, 1.0f);
+    drawBox(0.16f, 0.055f, 0.055f);
+    glPopMatrix();
+    // Wing tips (rounded knobs)
+    glColor3f(0.95f, 0.75f, 0.20f);
+    glPushMatrix(); glTranslatef(-0.34f, 0.10f, 0.0f); gluSphere(quad, 0.038f, 8, 8); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.34f, 0.10f, 0.0f); gluSphere(quad, 0.038f, 8, 8); glPopMatrix();
+    // Guard center gem
+    glColor3f(1.00f, 0.15f, 0.04f);
+    gluSphere(quad, 0.058f, 10, 10);
+
+    // --- HANDLE: 3D dark brown grip with gold bands ---
+    glColor3f(0.35f, 0.15f, 0.04f);
+    glPushMatrix();
+    glTranslatef(0.0f, -0.30f, 0.0f);
+    glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+    gluCylinder(quad, 0.038f, 0.032f, 0.30f, 10, 3);
+    glPopMatrix();
+    // Grip end caps
+    glColor3f(0.28f, 0.10f, 0.02f);
+    glPushMatrix(); glTranslatef(0.0f, -0.01f, 0.0f); glRotatef(90.0f, 1, 0, 0); gluDisk(quad, 0, 0.038f, 10, 1); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.0f, -0.30f, 0.0f); glRotatef(-90.0f, 1, 0, 0); gluDisk(quad, 0, 0.032f, 10, 1); glPopMatrix();
+    // Gold grip bands
+    glColor3f(0.88f, 0.66f, 0.12f);
+    for (int b = 0; b < 3; b++) {
+        glPushMatrix();
+        glTranslatef(0.0f, -0.10f - b * 0.08f, 0.0f);
+        glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+        gluCylinder(quad, 0.044f, 0.044f, 0.016f, 10, 1);
+        gluDisk(quad, 0, 0.044f, 10, 1);
+        glTranslatef(0, 0, 0.016f); gluDisk(quad, 0, 0.044f, 10, 1);
+        glPopMatrix();
+    }
+
+    // --- POMMEL: Gold sphere with downward flame spike ---
+    glColor3f(0.85f, 0.62f, 0.10f);
+    glPushMatrix(); glTranslatef(0.0f, -0.34f, 0.0f); gluSphere(quad, 0.062f, 12, 10); glPopMatrix();
+    // Flame spike
+    glColor3f(1.0f, 0.30f, 0.04f);
+    glPushMatrix();
+    glTranslatef(0.0f, -0.44f, 0.0f);
+    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
+    gluCylinder(quad, 0.022f, 0.001f, 0.15f, 8, 2);
+    glPopMatrix();
+
+    glPopMatrix();
+}
+
+// ============================================================
+//  NATURE SWORD (Green) - Wide leaf blade, tip DOWN
+// ============================================================
+void drawNatureSword(float orbitAngle, float radius)
+{
+    glPushMatrix();
+    glTranslatef(
+        sinf(orbitAngle * PI / 180.0f) * radius,
+        2.0f,
+        cosf(orbitAngle * PI / 180.0f) * radius
+    );
+    glRotatef(orbitAngle + 90.0f, 0.0f, 1.0f, 0.0f);
+    glRotatef(180.0f, 0.0f, 0.0f, 1.0f);
+    glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
+
+    // --- BLADE: 3D leaf shape (wide mid, tapers both ends) ---
+    glColor3f(0.08f, 0.65f, 0.28f);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.05f, 0.0f);
+    drawLeafBlade(0.08f, 0.14f, 0.028f, 1.30f, 0.55f);
+    glPopMatrix();
+
+    // Darker spine ridge along blade center
+    glColor3f(0.04f, 0.38f, 0.15f);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.05f, 0.0f);
+    drawBladePrism(0.012f, 0.030f, 0.001f, 0.030f, 1.30f);
+    glPopMatrix();
+
+    // Edge highlight (lighter green)
+    glColor3f(0.45f, 0.92f, 0.50f);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.05f, 0.016f);
+    // thin front face ridge only
+    glBegin(GL_LINE_STRIP);
+    glVertex3f(-0.04f, 0.0f, 0.0f);
+    glVertex3f(-0.07f, 0.55f, 0.0f);
+    glVertex3f(0.00f, 1.30f, 0.0f);
+    glVertex3f(0.07f, 0.55f, 0.0f);
+    glVertex3f(0.04f, 0.0f, 0.0f);
+    glEnd();
+    glPopMatrix();
+
+    // --- GUARD: Silver 3D bar with leaf-tip spikes ---
+    glColor3f(0.76f, 0.78f, 0.80f);
+    drawBox(0.42f, 0.07f, 0.07f);
+    // Leaf tip left
+    glColor3f(0.08f, 0.55f, 0.22f);
+    glPushMatrix(); glTranslatef(-0.26f, 0.0f, 0.0f); glRotatef(90.0f, 0, 0, 1);
+    gluCylinder(quad, 0.022f, 0.001f, 0.10f, 8, 2); glPopMatrix();
+    // Leaf tip right
+    glPushMatrix(); glTranslatef(0.26f, 0.0f, 0.0f); glRotatef(-90.0f, 0, 0, 1);
+    gluCylinder(quad, 0.022f, 0.001f, 0.10f, 8, 2); glPopMatrix();
+    // Guard center gem (green sphere)
+    glColor3f(0.12f, 0.82f, 0.38f);
+    gluSphere(quad, 0.052f, 10, 10);
+    // Guard decorative ring around gem
+    glColor3f(0.76f, 0.78f, 0.80f);
+    glPushMatrix(); glRotatef(-90.0f, 1, 0, 0);
+    gluCylinder(quad, 0.068f, 0.068f, 0.012f, 12, 1);
+    gluDisk(quad, 0.058f, 0.068f, 12, 1);
+    glTranslatef(0, 0, 0.012f); gluDisk(quad, 0.058f, 0.068f, 12, 1);
+    glPopMatrix();
+
+    // --- HANDLE: 3D dark green grip ---
+    glColor3f(0.06f, 0.24f, 0.10f);
+    glPushMatrix();
+    glTranslatef(0.0f, -0.28f, 0.0f);
+    glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+    gluCylinder(quad, 0.034f, 0.030f, 0.28f, 10, 3);
+    glPopMatrix();
+    glColor3f(0.04f, 0.16f, 0.07f);
+    glPushMatrix(); glTranslatef(0, -0.01f, 0); glRotatef(90, 1, 0, 0); gluDisk(quad, 0, 0.034f, 10, 1); glPopMatrix();
+    glPushMatrix(); glTranslatef(0, -0.28f, 0); glRotatef(-90, 1, 0, 0); gluDisk(quad, 0, 0.030f, 10, 1); glPopMatrix();
+    // Silver grip rings
+    glColor3f(0.76f, 0.78f, 0.80f);
+    for (int b = 0; b < 2; b++) {
+        glPushMatrix();
+        glTranslatef(0.0f, -0.10f - b * 0.10f, 0.0f);
+        glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+        gluCylinder(quad, 0.040f, 0.040f, 0.015f, 10, 1);
+        gluDisk(quad, 0, 0.040f, 10, 1);
+        glTranslatef(0, 0, 0.015f); gluDisk(quad, 0, 0.040f, 10, 1);
+        glPopMatrix();
+    }
+
+    // --- POMMEL: Silver sphere with green gem ---
+    glColor3f(0.76f, 0.78f, 0.80f);
+    glPushMatrix(); glTranslatef(0.0f, -0.30f, 0.0f); gluSphere(quad, 0.052f, 12, 10); glPopMatrix();
+    glColor3f(0.12f, 0.82f, 0.38f);
+    glPushMatrix(); glTranslatef(0.0f, -0.30f, 0.0f); gluSphere(quad, 0.028f, 8, 8); glPopMatrix();
+
+    glPopMatrix();
+}
+
+// ============================================================
+//  ICE SWORD (Blue) - Wide 3D crystal blade with twisted guard, tip DOWN
+// ============================================================
+void drawIceSword(float orbitAngle, float radius)
+{
+    glPushMatrix();
+    glTranslatef(
+        sinf(orbitAngle * PI / 180.0f) * radius,
+        2.0f,
+        cosf(orbitAngle * PI / 180.0f) * radius
+    );
+    glRotatef(orbitAngle + 90.0f, 0.0f, 1.0f, 0.0f);
+    glRotatef(180.0f, 0.0f, 0.0f, 1.0f);
+    glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
+
+    // --- BLADE: Wide 3D crystal - translucent ice blue ---
+    // Enable blending for glassy look
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glColor4f(0.50f, 0.78f, 1.00f, 0.85f);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.05f, 0.0f);
+    drawBladePrism(0.18f, 0.032f, 0.004f, 0.004f, 1.35f);
+    glPopMatrix();
+    glDisable(GL_BLEND);
+
+    // Inner brighter crystal layer
+    glColor3f(0.82f, 0.94f, 1.00f);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.05f, 0.0f);
+    drawBladePrism(0.08f, 0.038f, 0.001f, 0.038f, 1.35f);
+    glPopMatrix();
+
+    // Crystal edge facet lines
+    glColor3f(0.95f, 0.98f, 1.00f);
+    glBegin(GL_LINES);
+    glVertex3f(0.0f, 0.05f, 0.035f); glVertex3f(0.00f, 1.40f, 0.035f);
+    glVertex3f(-0.06f, 0.35f, 0.035f); glVertex3f(0.06f, 0.75f, 0.035f);
+    glVertex3f(0.06f, 0.35f, 0.035f); glVertex3f(-0.06f, 0.75f, 0.035f);
     glEnd();
 
-    // --- GUARD (Crossbar) ---
-    glColor3f(0.80f, 0.68f, 0.28f); // Gold
-    glPushMatrix();
-    glTranslatef(0.0f, 0.0f, 0.0f);
-    glScalef(0.25f, 0.05f, 0.05f);
-    drawPanel(1.0f, 1.0f, 0.0f); // Re-using your flat quad helper
+    // --- GUARD: Elaborate 3D serpentine/twisted guard ---
+    // Main thick bar
+    glColor3f(0.72f, 0.86f, 1.00f);
+    drawBox(0.60f, 0.08f, 0.08f);
+
+    // Twisted serpentine left arm: 3 angled segments
+    glColor3f(0.72f, 0.65f, 0.28f); // gold
+    glPushMatrix(); glTranslatef(-0.20f, 0.08f, 0); glRotatef(35, 0, 0, 1);
+    drawBox(0.22f, 0.048f, 0.048f); glPopMatrix();
+    glPushMatrix(); glTranslatef(-0.36f, 0.20f, 0); glRotatef(-10, 0, 0, 1);
+    drawBox(0.12f, 0.038f, 0.038f); glPopMatrix();
+    glPushMatrix(); glTranslatef(-0.43f, 0.26f, 0); glRotatef(20, 0, 0, 1);
+    drawBox(0.07f, 0.030f, 0.030f); glPopMatrix();
+    // knob end
+    glPushMatrix(); glTranslatef(-0.47f, 0.30f, 0); gluSphere(quad, 0.030f, 8, 8); glPopMatrix();
+
+    // Right arm
+    glPushMatrix(); glTranslatef(0.20f, 0.08f, 0); glRotatef(-35, 0, 0, 1);
+    drawBox(0.22f, 0.048f, 0.048f); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.36f, 0.20f, 0); glRotatef(10, 0, 0, 1);
+    drawBox(0.12f, 0.038f, 0.038f); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.43f, 0.26f, 0); glRotatef(-20, 0, 0, 1);
+    drawBox(0.07f, 0.030f, 0.030f); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.47f, 0.30f, 0); gluSphere(quad, 0.030f, 8, 8); glPopMatrix();
+
+    // Center blue gem
+    glColor3f(0.20f, 0.50f, 1.00f);
+    gluSphere(quad, 0.062f, 12, 10);
+    // Gem ring
+    glColor3f(0.72f, 0.65f, 0.28f);
+    glPushMatrix(); glRotatef(-90, 1, 0, 0);
+    gluCylinder(quad, 0.078f, 0.078f, 0.012f, 12, 1);
+    gluDisk(quad, 0.062f, 0.078f, 12, 1);
+    glTranslatef(0, 0, 0.012f); gluDisk(quad, 0.062f, 0.078f, 12, 1);
     glPopMatrix();
 
-    // --- HANDLE (Grip) ---
-    glColor3f(0.15f, 0.15f, 0.18f); // Dark grip
+    // --- HANDLE: 3D deep blue grip with gold bands ---
+    glColor3f(0.16f, 0.30f, 0.68f);
     glPushMatrix();
-    glTranslatef(0.0f, -0.20f, 0.0f);
-    glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-    gluCylinder(quad, 0.025f, 0.025f, 0.20f, 8, 2);
+    glTranslatef(0.0f, -0.32f, 0.0f);
+    glRotatef(-90.0f, 1, 0, 0);
+    gluCylinder(quad, 0.042f, 0.034f, 0.32f, 10, 3);
+    glPopMatrix();
+    glColor3f(0.10f, 0.20f, 0.50f);
+    glPushMatrix(); glTranslatef(0, -0.01f, 0); glRotatef(90, 1, 0, 0); gluDisk(quad, 0, 0.042f, 10, 1); glPopMatrix();
+    glPushMatrix(); glTranslatef(0, -0.32f, 0); glRotatef(-90, 1, 0, 0); gluDisk(quad, 0, 0.034f, 10, 1); glPopMatrix();
+    // Gold bands
+    glColor3f(0.72f, 0.65f, 0.28f);
+    for (int b = 0; b < 4; b++) {
+        glPushMatrix();
+        glTranslatef(0.0f, -0.08f - b * 0.06f, 0.0f);
+        glRotatef(-90.0f, 1, 0, 0);
+        gluCylinder(quad, 0.048f, 0.048f, 0.014f, 10, 1);
+        gluDisk(quad, 0, 0.048f, 10, 1);
+        glTranslatef(0, 0, 0.014f); gluDisk(quad, 0, 0.048f, 10, 1);
+        glPopMatrix();
+    }
+
+    // --- POMMEL: Large deep blue orb ---
+    glColor3f(0.14f, 0.18f, 0.55f);
+    glPushMatrix(); glTranslatef(0, -0.36f, 0); gluSphere(quad, 0.068f, 12, 10); glPopMatrix();
+    // Purple accent gem on pommel
+    glColor3f(0.50f, 0.20f, 0.80f);
+    glPushMatrix(); glTranslatef(0, -0.36f, 0); gluSphere(quad, 0.034f, 8, 8); glPopMatrix();
+
+    glPopMatrix();
+}
+
+// ============================================================
+//  SPIRIT SWORD (White) - Ultra-thin needle + filigree guard, tip DOWN
+// ============================================================
+void drawSpiritSword(float orbitAngle, float radius)
+{
+    glPushMatrix();
+    glTranslatef(
+        sinf(orbitAngle * PI / 180.0f) * radius,
+        2.0f,
+        cosf(orbitAngle * PI / 180.0f) * radius
+    );
+    glRotatef(orbitAngle + 90.0f, 0.0f, 1.0f, 0.0f);
+    glRotatef(180.0f, 0.0f, 0.0f, 1.0f);
+    glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
+
+    // --- BLADE: Extremely thin 3D needle ---
+    glColor3f(0.90f, 0.92f, 0.96f);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.05f, 0.0f);
+    drawBladePrism(0.024f, 0.018f, 0.001f, 0.001f, 1.50f);
     glPopMatrix();
 
-    // --- POMMEL (Base of handle) ---
-    glColor3f(0.80f, 0.68f, 0.28f); // Gold
+    // Pure white glint edge
+    glColor3f(1.0f, 1.0f, 1.0f);
     glPushMatrix();
-    glTranslatef(0.0f, -0.20f, 0.0f);
-    gluSphere(quad, 0.04f, 10, 8);
+    glTranslatef(0.0f, 0.05f, 0.0f);
+    drawBladePrism(0.006f, 0.020f, 0.001f, 0.020f, 1.50f);
     glPopMatrix();
 
+    // --- GUARD: Delicate 3D filigree crossguard ---
+    // Thin horizontal bar
+    glColor3f(0.80f, 0.82f, 0.87f);
+    drawBox(0.42f, 0.038f, 0.038f);
+
+    // 4 swept filigree wings
+    glColor3f(0.72f, 0.75f, 0.82f);
+    // Upper-left pair
+    glPushMatrix(); glTranslatef(-0.10f, 0.08f, 0); glRotatef(40, 0, 0, 1);
+    drawBox(0.14f, 0.022f, 0.022f); glPopMatrix();
+    glPushMatrix(); glTranslatef(-0.20f, 0.06f, 0); glRotatef(60, 0, 0, 1);
+    drawBox(0.10f, 0.016f, 0.016f); glPopMatrix();
+    // Upper-right pair
+    glPushMatrix(); glTranslatef(0.10f, 0.08f, 0); glRotatef(-40, 0, 0, 1);
+    drawBox(0.14f, 0.022f, 0.022f); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.20f, 0.06f, 0); glRotatef(-60, 0, 0, 1);
+    drawBox(0.10f, 0.016f, 0.016f); glPopMatrix();
+    // Lower-left pair (drooping wings)
+    glPushMatrix(); glTranslatef(-0.12f, -0.05f, 0); glRotatef(-30, 0, 0, 1);
+    drawBox(0.12f, 0.018f, 0.018f); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.12f, -0.05f, 0); glRotatef(30, 0, 0, 1);
+    drawBox(0.12f, 0.018f, 0.018f); glPopMatrix();
+
+    // Center diamond gem (flat blue-white)
+    glColor3f(0.58f, 0.62f, 0.90f);
+    glPushMatrix(); glScalef(1.0f, 1.6f, 0.5f); gluSphere(quad, 0.040f, 8, 8); glPopMatrix();
+
+    // Guard knob tips
+    glColor3f(0.88f, 0.90f, 0.95f);
+    glPushMatrix(); glTranslatef(-0.28f, 0, 0); gluSphere(quad, 0.022f, 8, 8); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.28f, 0, 0); gluSphere(quad, 0.022f, 8, 8); glPopMatrix();
+
+    // --- HANDLE: Sleek silver-white 3D grip ---
+    glColor3f(0.76f, 0.78f, 0.84f);
+    glPushMatrix();
+    glTranslatef(0.0f, -0.28f, 0.0f);
+    glRotatef(-90.0f, 1, 0, 0);
+    gluCylinder(quad, 0.030f, 0.022f, 0.28f, 10, 3);
     glPopMatrix();
+    glColor3f(0.65f, 0.67f, 0.72f);
+    glPushMatrix(); glTranslatef(0, -0.01f, 0); glRotatef(90, 1, 0, 0); gluDisk(quad, 0, 0.030f, 10, 1); glPopMatrix();
+    glPushMatrix(); glTranslatef(0, -0.28f, 0); glRotatef(-90, 1, 0, 0); gluDisk(quad, 0, 0.022f, 10, 1); glPopMatrix();
+
+    // Minimal silver rings
+    glColor3f(0.88f, 0.90f, 0.95f);
+    for (int b = 0; b < 3; b++) {
+        glPushMatrix();
+        glTranslatef(0.0f, -0.08f - b * 0.075f, 0.0f);
+        glRotatef(-90.0f, 1, 0, 0);
+        gluCylinder(quad, 0.034f, 0.034f, 0.012f, 10, 1);
+        gluDisk(quad, 0, 0.034f, 10, 1);
+        glTranslatef(0, 0, 0.012f); gluDisk(quad, 0, 0.034f, 10, 1);
+        glPopMatrix();
+    }
+
+    // --- POMMEL: Flat 3D star disc ---
+    glColor3f(0.83f, 0.85f, 0.90f);
+    glPushMatrix(); glTranslatef(0, -0.30f, 0); gluSphere(quad, 0.045f, 10, 8); glPopMatrix();
+
+    // 4 star spikes radiating from pommel
+    glColor3f(0.90f, 0.92f, 0.98f);
+    for (int s = 0; s < 4; s++) {
+        float sa = s * 90.0f * PI / 180.0f;
+        glPushMatrix();
+        glTranslatef(sinf(sa) * 0.050f, -0.30f, cosf(sa) * 0.050f);
+        glRotatef(s * 90.0f, 0.0f, 1.0f, 0.0f);
+        glRotatef(-90.0f, 0.0f, 0.0f, 1.0f);
+        gluCylinder(quad, 0.010f, 0.001f, 0.070f, 6, 1);
+        glPopMatrix();
+    }
+
+    glPopMatrix();
+}
+
+// ============================================================
+//  drawSword  -  Dispatcher (same interface as before)
+//    robeColour 0 = white  -> Spirit sword
+//    robeColour 1 = red    -> Fire sword
+//    robeColour 2 = green  -> Nature sword
+//    robeColour 3 = blue   -> Ice sword
+// ============================================================
+void drawSword(float orbitAngle, float radius)
+{
+    switch (robeColour)
+    {
+    case 1:  drawFireSword(orbitAngle, radius); break;
+    case 2:  drawNatureSword(orbitAngle, radius); break;
+    case 3:  drawIceSword(orbitAngle, radius); break;
+    default: drawSpiritSword(orbitAngle, radius); break;
+    }
 }
 
 // ============================================================
