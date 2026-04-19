@@ -61,12 +61,33 @@ float idleTimer = 0.0f;
 float attackTimer = 0.0f;
 float haloAngle = 0.0f;
 
+//case6
+// Summon animation
+int   summonPhase = 0;   // 0=off 1=arm raising 2=wait I 3=swords queuing 4=orbiting
+float summonArmAngle = 0.0f;
+float summonPalmAngle = 0.0f;
+float swordOrbitRadius = 0.0f;
+float swordOrbitAngle = 0.0f;
+float swordFlyTimer = 0.0f;
+int   summonSwordType = 0;
+bool  summonDrawing = false;
+// Each sword enters one at a time from the right
+int   summonSwordCount = 0;    // how many swords have fully arrived (0-4)
+float summonSwordTimer = 0.0f; // timer for queuing next sword
+float sword_angles[4] = { 0.0f, 0.0f, 0.0f, 0.0f }; // current angle of each sword
+float sword_radius[4] = { 0.0f, 0.0f, 0.0f, 0.0f }; // current radius of each sword
+bool  sword_active[4] = { false, false, false, false }; // is this sword flying/active
+bool  sword_parked[4] = { false, false, false, false }; // has this sword reached its final spot
+// Final resting angles: 4 swords evenly spaced
+float sword_final[4] = { 0.0f, 90.0f, 180.0f, 270.0f };
+
 
 // ============================================================
 //  Customisation
 // ============================================================
 int   robeColour = 0;        // 0=white  1=red  2=blue
 bool  lightOn = true;
+
 
 //===================
 // Sword
@@ -464,17 +485,11 @@ void drawLeafBlade(float baseW, float midW, float baseD, float length, float mid
 
 void applySwordTransform(float bobAngle, float side)
 {
+    if (summonDrawing) return; // orbit matrix already set externally
+
     float bobY = sinf(bobAngle * PI / 180.0f) * 0.28f;
-
-    glTranslatef(
-        -side * 0.60f, 
-        3.0f + bobY/2,
-        0.30f
-    );
-
-    // Lean: still outward from center (keep positive side here)
+    glTranslatef(-side * 0.60f, 3.0f + bobY / 2, 0.30f);
     glRotatef(side * 18.0f, 0.0f, 0.0f, 1.0f);
-
     glRotatef(180.0f, 0.0f, 0.0f, 1.0f);
     glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
 }
@@ -1684,11 +1699,50 @@ void drawWindSword(float bobAngle, float side)
 // ============================================================
 void drawSwords(float bobAngle)
 {
+    // SUMMON MODE: draw individual swords at their own angles/radii
+    if (summonPhase >= 3)
+    {
+        summonDrawing = true;
+
+        for (int i = 0; i < 4; i++)
+        {
+            if (!sword_active[i]) continue; // not launched yet
+
+            float angleRad = sword_angles[i] * PI / 180.0f;
+            float sx = sinf(angleRad) * sword_radius[i];
+            float sz = cosf(angleRad) * sword_radius[i];
+
+            glPushMatrix();
+            glTranslatef(sx, 2.5f, sz);
+            // Tip faces OUTWARD: sword points away from character center
+            glRotatef(-sword_angles[i], 0.0f, 1.0f, 0.0f);
+            glRotatef(90.0f, 0.0f, 0.0f, 1.0f);
+            glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
+
+            switch (summonSwordType)
+            {
+            case 1:  drawFireSword(0.0f, 1.0f); break;
+            case 2:  drawNatureSword(0.0f, 1.0f); break;
+            case 3:  drawWaterSword(0.0f, 1.0f); break;
+            default: drawWindSword(0.0f, 1.0f); break;
+            }
+
+            glPopMatrix();
+        }
+
+        summonDrawing = false;
+        return;
+    }
+
+    // Phase 0-2: hide swords completely if summon started
+    if (summonPhase > 0) return;
+
+    // NORMAL MODE
     switch (robeColour)
     {
     case 1:
-        drawFireSword(bobAngle, 1.0f);   // right of screen = character's left
-        drawFireSword(bobAngle, -1.0f);   // left  of screen = character's right
+        drawFireSword(bobAngle, 1.0f);
+        drawFireSword(bobAngle, -1.0f);
         break;
     case 2:
         drawNatureSword(bobAngle, 1.0f);
@@ -2056,18 +2110,16 @@ void drawArm(float shoulderAngle, float mirror)
 
     // 5. Hand / Wrist
     glPushMatrix();
-    // Move to the end of the lower arm
     glTranslatef(0.0f, -0.74f, 0.13f);
-
-    // Tilt the hand up slightly so it flows naturally from the forearm
     glRotatef(160.0f, 1.0f, 0.0f, 0.0f);
-
-    // Twist the wrist inwards so his palms face his body
     glRotatef(mirror * -80.0f, 0.0f, 1.0f, 0.0f);
-    
+
+    // If this is the RIGHT arm (mirror=1) and summon is active, tilt palm upward
+    if (mirror > 0 && summonPhase >= 2)
+        glRotatef(-summonPalmAngle, 1.0f, 0.0f, 0.0f);
+
     glScalef(0.8f, 0.8f, 0.8f);
     drawHand(mirror);
-
     glPopMatrix();
 
     glPopMatrix(); // End whole arm
@@ -3428,9 +3480,12 @@ void drawCharacter()
     //  ARMS 
     // ================================================
     // Right arm: interactive + attack animation
-    drawArm(armAngle + attackArmOffset, 1.0f);
-    // Left arm: mirrored, slight default drape
-    drawArm(armAngle + attackArmOffset, -1.0f);
+    float rightArmFinal = armAngle + attackArmOffset;
+    if (summonPhase >= 1)
+        rightArmFinal = -summonArmAngle;  // raise right arm for summon
+
+    drawArm(rightArmFinal, 1.0f);         // right arm
+    drawArm(armAngle + attackArmOffset, -1.0f);  // left arm (unchanged)
 
     // ================================================
     //  NECK + HEAD
@@ -3575,6 +3630,66 @@ void display()
         if (haloAngle >= 360.0f) haloAngle -= 360.0f;
     }
 
+    // --- Summon animation update ---
+    if (summonPhase == 1)
+    {
+        // Phase 1: waiting for U key presses — do nothing automatically
+        // arm is raised manually via U key
+    }
+    else if (summonPhase == 3)
+    {
+        // Swords come out one by one from the RIGHT SIDE
+        summonSwordTimer += dt;
+
+        if (summonSwordCount < 4 && summonSwordTimer > 0.5f)
+        {
+            sword_active[summonSwordCount] = true;
+            sword_angles[summonSwordCount] = 0.0f;
+            sword_radius[summonSwordCount] = 0.0f;
+            summonSwordCount++;
+            summonSwordTimer = 0.0f;
+        }
+
+        bool allParked = (summonSwordCount == 4);
+        for (int i = 0; i < summonSwordCount; i++)
+        {
+            if (sword_parked[i]) continue;
+
+            // Fly out to full radius
+            if (sword_radius[i] < 1.2f)
+            {
+                sword_radius[i] += dt * 2.0f;
+                if (sword_radius[i] > 1.2f) sword_radius[i] = 1.2f;
+            }
+
+            // Spin around character
+            sword_angles[i] += dt * 120.0f;
+
+            // Check if completed one full lap and is near final resting angle
+            float final = sword_final[i];
+            if (sword_angles[i] >= 360.0f + final - 5.0f)
+            {
+                sword_angles[i] = final;
+                sword_parked[i] = true;
+            }
+
+            if (!sword_parked[i]) allParked = false;
+        }
+
+        if (summonSwordCount == 4 && allParked)
+            summonPhase = 4;
+    }
+    else if (summonPhase == 4)
+    {
+        // Gentle slow orbit of all 4 swords
+        float spin = dt * 20.0f;
+        for (int i = 0; i < 4; i++)
+        {
+            sword_angles[i] += spin;
+            if (sword_angles[i] >= 360.0f) sword_angles[i] -= 360.0f;
+        }
+    }
+
     // --- Clear buffers ---
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glClearColor(0.08f, 0.08f, 0.12f, 1.0f); // dark scene background
@@ -3691,6 +3806,49 @@ LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam
             lightOn = !lightOn;
             setLighting();
             break;
+        case '5':  // Enter summon mode — hide back swords
+            if (summonPhase == 0)
+            {
+                summonSwordType = robeColour;
+                summonPhase = 1;        // waiting for U to raise arm
+                summonArmAngle = 0.0f;
+                summonPalmAngle = 0.0f;
+                summonSwordCount = 0;
+                summonSwordTimer = 0.0f;
+                swordFlyTimer = 0.0f;
+                for (int i = 0; i < 4; i++) {
+                    sword_active[i] = false;
+                    sword_parked[i] = false;
+                    sword_angles[i] = 0.0f;
+                    sword_radius[i] = 0.0f;
+                }
+            }
+            break;
+
+        case 'U':  // Manually raise arm +1 deg per press (phase 1 only)
+            if (summonPhase == 1)
+            {
+                summonArmAngle += 1.0f;
+                if (summonArmAngle >= 90.0f)
+                {
+                    summonArmAngle = 90.0f;
+                    summonPhase = 2;   // arm fully raised — now wait for I
+                }
+            }
+            break;
+
+        case 'I':  // Manually raise palm +1 deg per press (phase 2 only)
+            if (summonPhase == 2)
+            {
+                summonPalmAngle += 1.0f;
+                if (summonPalmAngle >= 90.0f)
+                {
+                    summonPalmAngle = 90.0f;
+                    summonPhase = 3;     // palm fully raised — launch swords!
+                    summonSwordTimer = 0.5f;  // launch first sword immediately
+                }
+            }
+            break;
 
             // Reset everything
         case VK_SPACE:
@@ -3708,6 +3866,16 @@ LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam
             camPitch = 20.0f;
             camDist = 8.0f;
             usePersp = true;
+            //case 5
+            summonPhase = 0;
+            summonArmAngle = 0.0f;
+            summonPalmAngle = 0.0f;
+            summonSwordCount = 0;
+            summonSwordTimer = 0.0f;
+            for(int i=0;i<4;i++){sword_active[i]=false;sword_parked[i]=false;sword_angles[i]=0;sword_radius[i]=0;}
+            summonDrawing = false;
+
+            robeColour = 0;  // reset to white/wind
             setProjection();
             break;
         }
