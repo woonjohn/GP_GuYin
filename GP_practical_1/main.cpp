@@ -186,7 +186,7 @@ GLuint loadBMP(const char* filename)
 }
 
 // ============================================================
-//  Shadow  (squish projection shadow on y=0)
+//  Shadow  (Practical 8 - squish projection shadow on y=0)
 // ============================================================
 GLfloat lightPos[4] = { 5.0f, 10.0f, 8.0f, 0.0f };
 bool    shadowOn = true;   // X key toggles shadow 
@@ -194,7 +194,7 @@ bool    isDrawingShadow = false;  // Internal flag to prevent recursion when dra
 
 void buildShadowMatrix(GLfloat m[16], float lx, float ly, float lz)
 {
-    // Plane y=0, squish matrix
+    // Plane y=0, squish matrix from Practical 8 notes (column-major)
     m[0] = ly;  m[4] = -lx;  m[8] = 0;   m[12] = 0;
     m[1] = 0;   m[5] = 0;   m[9] = 0;   m[13] = 0;
     m[2] = 0;   m[6] = -lz;  m[10] = ly;  m[14] = 0;
@@ -295,14 +295,14 @@ void setLighting()
         return;
     }
 
-    // 1. AMBIENT: Cool purple-tinted shadows (matches the twilight sky)
-    GLfloat ambLight[] = { 0.25f, 0.22f, 0.30f, 1.0f };
+    // 1. AMBIENT: Soft sky-blue bounce light for the shadows
+    GLfloat ambLight[] = { 0.35f, 0.38f, 0.45f, 1.0f };
 
-    // 2. DIFFUSE: Strong, warm golden-orange sunlight
-    GLfloat diffLight[] = { 1.00f, 0.70f, 0.40f, 1.0f };
+    // 2. DIFFUSE: Bright, slightly warm golden sunlight hitting the front
+    GLfloat diffLight[] = { 1.00f, 0.95f, 0.85f, 1.0f };
 
-    // 3. SPECULAR: Warm highlight
-    GLfloat specLight[] = { 0.40f, 0.30f, 0.10f, 1.0f };
+    // 3. SPECULAR: A crisp, warm shine for metallic edges
+    GLfloat specLight[] = { 0.30f, 0.30f, 0.25f, 1.0f };
 
     glLightfv(GL_LIGHT0, GL_AMBIENT, ambLight);
     glLightfv(GL_LIGHT0, GL_DIFFUSE, diffLight);
@@ -379,7 +379,7 @@ void applyCamera()
 }
 
 // ============================================================
-//  Draw a quad panel WITH texture coordinates
+//  Draw a quad panel WITH texture coordinates  (Practical 7)
 //  w=half-width, h=half-height, z=depth offset
 //  Call glBindTexture before this, glDisable(GL_TEXTURE_2D) after.
 // ============================================================
@@ -662,7 +662,7 @@ void applySwordTransform(float bobAngle, float side)
     // SUMMON MODE phases 1+2: completely skip drawing back swords
     if (summonPhase >= 1 && !ultimateAttackOn)
         return;
-    
+
     float bobY = sinf(bobAngle * PI / 180.0f) * 0.28f;
 
     // =========================================================
@@ -878,7 +878,7 @@ void drawFireSword(float bobAngle, float side)
         glPushMatrix();
         glTranslatef(sway, baseY + 0.65f + drift, 0.0f);
         glScalef(sX * 1.2f, sY, sZ);
-        glColor4f(0.8, 0.2, 0, alpha /6.0f);
+        glColor4f(0.9, 0.1, 0, alpha / 8);
         gluSphere(quad, 1.0f, 16, 16);
         glPopMatrix();
     }
@@ -1191,12 +1191,13 @@ void drawNatureSword(float bobAngle, float side)
 
 
         glPushMatrix();
-        glTranslatef(sway, baseY + 0.6f + drift, 0.0f);
+        glTranslatef(sway, baseY + 0.65f + drift, 0.0f);
 
         // Apply the scales to the sphere to make it an oval
         glScalef(sX, sY, sZ);
 
-        glColor4f(0.30f, 1.00f, 0.50f, alpha/10);
+        // Pure intense Red
+        glColor4f(0.30f, 1.00f, 0.50f, alpha / 10);
 
         // Back to the oval glow
         gluSphere(quad, 1.0f, 16, 16);
@@ -1761,11 +1762,11 @@ void drawWindSword(float bobAngle, float side)
 
 
         glPushMatrix();
-        glTranslatef(sway, baseY + 0.7f + drift, 0.0f);
+        glTranslatef(sway, baseY + 0.65f + drift, 0.0f);
         // Apply the scales to the sphere to make it an oval
         glScalef(sX, sY, sZ);
 
-        glColor4f(0.80f, 0.80f, 0.80f, alpha/12);
+        glColor4f(0.80f, 0.80f, 0.80f, alpha / 12);
 
         // Back to the oval glow
         gluSphere(quad, 1.0f, 16, 16);
@@ -1999,7 +2000,10 @@ void drawWindSword(float bobAngle, float side)
     glPopMatrix();
 }
 
-//sowrd effect
+
+//=======
+//Sword effect
+//========
 void drawSwordChangeEffect()
 {
     if (!colourChangeEffect) return;
@@ -2624,29 +2628,24 @@ void drawArm(float shoulderAngle, float mirror, bool castBlend, float spreadAngl
     gluSphere(quad, 0.08f, 10, 8);
     glPopMatrix();
 
-    // 4. Lower arm
+    // 4. Lower arm (Emerges cleanly from the front slit)
     glPushMatrix();
-
-    // Move to the elbow joint
+    glScalef(0.7f, 1.0f, 1.05f);
     glTranslatef(0.0f, -0.30f, 0.0f);
 
-    // --- ELBOW BEND LOGIC ---
-    // Smoothly transition from a natural -15 bend to a +20 hyperextended Naruto sprint
+    // During Naruto sprint: straighten the elbow completely
+    // Normal: -15 degrees (slight natural bend)
+    // Sprint:  +20 degrees (arm fully extended backward)
     float elbowAngle = -15.0f;
-    if (isSprinting && walkBlend > 0.0f) {
-        elbowAngle = -15.0f + (0.0f * walkBlend);
-    }
+    if (isSprinting && walkBlend > 0.0f)
+        elbowAngle = 20.0f * walkBlend;  // smoothly straightens as sprint kicks in
 
     glRotatef(elbowAngle, 1.0f, 0.0f, 0.0f);
-
-    // --- 4a. DRAW GAUNTLET ---
-    glPushMatrix();
-    glScalef(0.7f, 1.0f, 1.05f); // Apply the arm thickness scale ONLY to the gauntlet
     glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
     drawGauntlet(0.08f, 0.065f, 0.40f, mirror);
-    glPopMatrix();
+    glPopMatrix(); // End lower arm
 
-    // --- 5. DRAW HAND / WRIST ---
+    // 5. Hand / Wrist
     glPushMatrix();
     glTranslatef(0.0f, -0.74f, 0.13f);
     glRotatef(160.0f, 1.0f, 0.0f, 0.0f);
@@ -2663,8 +2662,6 @@ void drawArm(float shoulderAngle, float mirror, bool castBlend, float spreadAngl
     glScalef(0.8f, 0.8f, 0.8f);
     drawHand(mirror, castBlend);
     glPopMatrix();
-
-    glPopMatrix(); // End lower arm system
 
     glPopMatrix(); // End whole arm
 }
@@ -3137,32 +3134,28 @@ void drawRobeBackTrim(float topRadius, float bottomRadius, float maxDrop)
 // ============================================================
 //  Custom Geometry: Asymmetric Front Apron (Scale Armor)
 // ============================================================
-void drawAsymmetricApron(float swingZ = 0.0f)
+void drawAsymmetricApron()
 {
     glBegin(GL_QUADS);
+    glNormal3f(0.0f, 0.0f, 1.0f);
 
-    // Tilt the normal upwards slightly as it bends so the lighting stays accurate
-    float ny = swingZ / 0.85f;
-    float len = sqrtf(ny * ny + 1.0f);
-    glNormal3f(0.0f, ny / len, 1.0f / len);
-
-    // Top Right (Tucked under the belt - Z stays at 0.0!)
+    // Top Right (Tucked under the belt)
     glTexCoord2f(1.0f, 1.0f);
     glVertex3f(0.18f, 0.0f, 0.0f);
 
-    // Top Left (Tucked under the belt - Z stays at 0.0!)
+    // Top Left (Tucked under the belt)
     glTexCoord2f(0.0f, 1.0f);
     glVertex3f(-0.18f, 0.0f, 0.0f);
 
-    // Bottom Left (Plunging downward)
-    // We push the Z coordinate outward over the thigh!
+    // Bottom Left (The longest point plunging downward)
+    // UV is shifted slightly (0.08f) so the texture doesn't warp
     glTexCoord2f(0.08f, 0.0f);
-    glVertex3f(-0.15f, -0.85f, swingZ);
+    glVertex3f(-0.15f, -0.85f, 0.0f);
 
-    // Bottom Right (Sweeps upwards and inwards)
-    // Because it is shorter (-0.45), we scale the push so the fabric stays flat
+    // Bottom Right (Sweeps dramatically upwards and inwards)
+    // UV is calculated mathematically to match the cut
     glTexCoord2f(0.64f, 0.47f);
-    glVertex3f(0.05f, -0.45f, swingZ * (0.45f / 0.85f));
+    glVertex3f(0.05f, -0.45f, 0.0f);
 
     glEnd();
 }
@@ -3191,36 +3184,30 @@ void draw3DScale()
 // ============================================================
 //  Custom Geometry: Cascading Scale Cluster
 // ============================================================
-void drawScaleCluster(float swingZ = 0.0f)
+void drawScaleCluster()
 {
+    //glColor3f(0.50f, 0.55f, 0.62f);
     glColor3f(1.0f, 1.0f, 1.0f);
 
+    // Draw 4 rows of overlapping scales
     for (int row = 0; row < 4; row++)
     {
-        float yDrop = -0.08f * row;
-        float currentY = -0.05f + yDrop;
+        float yDrop = -0.08f * row;      // Drops lower each row
+        float zPush = 0.0075f * row;      // Pushes outwards slightly so they overlap nicely
 
-        // INTERPOLATE THE BEND:
-        // Find what percentage of the apron length (0.85f) this row is at,
-        // and push the scales out exactly that much!
-        float rowSwingZ = swingZ * (fabsf(currentY) / 0.85f);
-
-        // Tilt the scales so they lie flat against the bent fabric
-        float bendAngle = swingZ * 30.0f;
-
-        float zPush = 0.0075f * row + rowSwingZ;
-
+        // Alternate between 3 scales and 2 scales per row to interlock them
         int numScales = (row % 2 == 0) ? 3 : 2;
         float xStart = (numScales == 3) ? -0.06f : -0.03f;
 
         for (int col = 0; col < numScales; col++)
         {
             glPushMatrix();
-            glTranslatef(xStart + (col * 0.06f), currentY, 0.01f + zPush);
+            glTranslatef(xStart + (col * 0.06f), -0.05f + yDrop, 0.01f + zPush);
 
-            // Add the bend angle to the base 10-degree scale tilt
-            glRotatef(10.0f - bendAngle, 1.0f, 0.0f, 0.0f);
+            // Tilt the bottom of the scale slightly outward
+            glRotatef(10.0f, 1.0f, 0.0f, 0.0f);
 
+            // Fan them out slightly depending on which side they are on
             float fanAngle = (xStart + (col * 0.06f)) * 100.0f;
             glRotatef(-fanAngle, 0.0f, 0.0f, 1.0f);
 
@@ -3574,7 +3561,7 @@ void drawTorso()
     // Walking Billow and bouncing animation
     if (walkBlend > 0.0f) {
         // During sprint: robe is lifted much more to match torso and legs
-        float baseWind = isSprinting ? -55.0f : -20.0f;  // sprint lifts robe hard
+        float baseWind = isSprinting ? -55.0f : -15.0f;  // sprint lifts robe hard
         float windResistance = -baseWind * walkBlend;
         float stepBounce = sinf(walkTimer * 2.0f) * (isSprinting ? 12.0f : 2.5f) * walkBlend;
         robeXRot += (windResistance + stepBounce);
@@ -3596,43 +3583,33 @@ void drawTorso()
 
     // 7. Front "Apron" (The overlapping scale armor flap)
     glPushMatrix();
-
-    // Kept your original correct positioning!
-    glTranslatef(0.0f, 2.28f, 0.09f);
-    glRotatef(-5.0f, 1.0f, 0.0f, 0.0f);
+    glTranslatef(0.0f, 2.28f, 0.09f);   // Front edge of belt
+    glRotatef(-5.0f, 1.0f, 0.0f, 0.0f); // Very slight forward tilt over the legs
     glTranslatef(0.0f, -0.4f, 0.0f);
 
-    // Calculate how far out the bottom vertices should bend
-    float swingZ = 0.0f;
-    if (walkBlend > 0.0f) {
-        // Sprinting pushes the fabric out up to 0.35 units, walking pushes it 0.12 units
-        swingZ = fabsf(sinf(walkTimer)) * (isSprinting ? 0.75f : 0.20f) * walkBlend;
-    }
-    if (isJumping) {
-        swingZ = charY * 0.3f; // Pushes out aggressively as he tucks his knees
-        if (swingZ > 0.35f) swingZ = 0.35f; // Clamp to prevent glitching
-    }
-
     // --- LAYER 1: Translucent Textured Apron ---
+    // Enable blending for transparency
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     glColor4f(1.0f, 1.0f, 1.0f, 0.85); // Silver, 0.85 opacity
 
+    // Binding apron texture
     bool useApronTex = (texMode == 0 && texApron != 0);
     if (useApronTex) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texApron);
     }
 
-    // Pass the calculated bend into the geometry!
-    drawAsymmetricApron(swingZ);
+    drawAsymmetricApron();
 
-    if (useApronTex) glDisable(GL_TEXTURE_2D);
+    if (useApronTex) glDisable(GL_TEXTURE_2D); // Unbind
+
+    // Turn off blending so the rest of the body is solid
     glDisable(GL_BLEND);
 
     // --- LAYER 2: The 3D Dark Scale Cluster ---
-    drawScaleCluster(swingZ);
+    drawScaleCluster();
 
     glPopMatrix();
 
@@ -4075,7 +4052,7 @@ void drawCharacter()
         float kneeWave = (side == 1) ? -cosf(walkTimer) : cosf(walkTimer);
         if (kneeWave > 0.0f) {
             // Naruto run: much sharper knee bend (up to 90 degrees)
-            float kneeBend = isSprinting ? 90.0f : 40.0f;
+            float kneeBend = isSprinting ? 90.0f : 50.0f;
             kneeAngle = kneeWave * kneeBend * walkBlend;
         }
 
@@ -4328,16 +4305,14 @@ void drawCharacter()
     }
     else
     {
-        if (summonPhase == 0)
+        if (summonPhase == 0)  // ADD THIS
         {
             drawSwordChangeEffect();
             // Normal state: 2 swords orbiting (1 on each side)
             for (int s = 0; s < 2; s++)
             {
                 float side = (s == 0) ? 1.0f : -1.0f;
-
                 glPushMatrix();
-
                 switch (robeColour)
                 {
                 case 1:  drawFireSword(bobAngle, side);   break;
@@ -4345,10 +4320,9 @@ void drawCharacter()
                 case 3:  drawWaterSword(bobAngle, side);  break;
                 default: drawWindSword(bobAngle, side);   break;
                 }
-
                 glPopMatrix();
             }
-        }
+        }  // ADD THIS
     }
 
     glPopMatrix();
@@ -4461,8 +4435,7 @@ float getDeltaTime()
     if (delta > 0.1f) delta = 0.1f;
     return delta;
 }
-
-///Special effect
+//effect of the chracter's shirt change
 void drawColourChangeEffect()
 {
     if (!colourChangeEffect) return;
@@ -4577,8 +4550,6 @@ void drawColourChangeEffect()
     glDepthMask(GL_TRUE);
     glPopAttrib();
 }
-
-
 
 // ============================================================
 //  Main display function (called every frame in message loop)
@@ -4862,7 +4833,7 @@ void display()
             sum_selfAngle[i] += dt * 90.0f; // Constant self-spin on Y
         }
     }
-    
+
 
     // --- Clear buffers ---
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -4879,17 +4850,7 @@ void display()
     if (lightOn)
         glLightfv(GL_LIGHT0, GL_POSITION, lightPos);
 
-    // --- MATCHING SKY FOG ---
-    GLfloat sunsetFog[] = { 1.00f, 0.75f, 0.45f, 1.0f };
-    glEnable(GL_FOG);
-    glFogi(GL_FOG_MODE, GL_LINEAR);
-    glFogfv(GL_FOG_COLOR, sunsetFog);
-
-    glFogf(GL_FOG_START, 15.0f);  // Crisp around the character
-    glFogf(GL_FOG_END, 150.0f);    // Fades out into the bright sky
-
     drawGround();
-    glDisable(GL_FOG);
 
     // ---- Shadow 
     if (shadowOn)
@@ -5080,26 +5041,26 @@ LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam
             }
             break;
 
-       /* case 'U':
-            if (summonPhase == 1) {
-                summonArmAngle += 1.0f;
-                if (summonArmAngle >= 90.0f) {
-                    summonArmAngle = 90.0f;
-                    summonPhase = 2;
-                }
-            }
-            break;
+            /* case 'U':
+                 if (summonPhase == 1) {
+                     summonArmAngle += 1.0f;
+                     if (summonArmAngle >= 90.0f) {
+                         summonArmAngle = 90.0f;
+                         summonPhase = 2;
+                     }
+                 }
+                 break;
 
-        case 'I':
-            if (summonPhase == 2) {
-                summonPalmAngle += 1.0f;
-                if (summonPalmAngle >= 90.0f) {
-                    summonPalmAngle = 90.0f;
-                    summonPhase = 3;
-                    sum_timer = 0.6f;
-                }
-            }
-            break;*/
+             case 'I':
+                 if (summonPhase == 2) {
+                     summonPalmAngle += 1.0f;
+                     if (summonPalmAngle >= 90.0f) {
+                         summonPalmAngle = 90.0f;
+                         summonPhase = 3;
+                         sum_timer = 0.6f;
+                     }
+                 }
+                 break;*/
 
         case 'R': // Reset
             armAngle = 0.0f;
