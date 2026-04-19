@@ -72,34 +72,18 @@ float idleTimer = 0.0f;
 float attackTimer = 0.0f;
 float haloAngle = 0.0f;
 
-//case6
-// Summon animation
-int   summonPhase = 0;   // 0=off 1=arm raising 2=wait I 3=swords queuing 4=orbiting
-float summonArmAngle = 0.0f;
-float summonPalmAngle = 0.0f;
-float swordOrbitRadius = 0.0f;
-float swordOrbitAngle = 0.0f;
-float swordFlyTimer = 0.0f;
-int   summonSwordType = 0;
-bool  summonDrawing = false;
-// Each sword enters one at a time from the right
-int   summonSwordCount = 0;    // how many swords have fully arrived (0-4)
-float summonSwordTimer = 0.0f; // timer for queuing next sword
-float sword_angles[4] = { 0.0f, 0.0f, 0.0f, 0.0f }; // current angle of each sword
-float sword_radius[4] = { 0.0f, 0.0f, 0.0f, 0.0f }; // current radius of each sword
-bool  sword_active[4] = { false, false, false, false }; // is this sword flying/active
-bool  sword_parked[4] = { false, false, false, false }; // has this sword reached its final spot
-// Final resting angles: 4 swords evenly spaced
-float sword_final[4] = { 0.0f, 90.0f, 180.0f, 270.0f };
-
 
 // ============================================================
 //  Customisation
 // ============================================================
-int   robeColour = 0;        // 0=white  1=red  2=blue
+int   robeColour = 0;
 int savedRobeColour = 0;
 bool  lightOn = true;
 
+// Color change effect
+bool  colourChangeEffect = false;
+float colourChangeTimer = 0.0f;
+float colourChangeFlash = 0.0f;
 
 //===================
 // Sword
@@ -121,6 +105,24 @@ bool  attackStabbing = false;  // true during stab phase
 bool  ultimateAttackOn = false;
 float ultimateTimer = 0.0f;
 int   currentUltimateIndex = -1; // Tracks which sword is currently being drawn
+
+// ============================================================
+//  Summon Animation State
+// ============================================================
+int   summonPhase = 0;     // 0=off 1=arm raising 2=wait for I 3=swords flying 4=orbiting
+float summonArmAngle = 0.0f;  // 0->90 degrees, raised by U key
+float summonPalmAngle = 0.0f;  // 0->90 degrees, raised by I key (auto after 90)
+
+// Per-sword state
+float sum_angle[4] = { 0,0,0,0 };   // current orbit angle
+float sum_radius[4] = { 0,0,0,0 };   // current radius
+bool  sum_active[4] = { false,false,false,false };
+bool  sum_parked[4] = { false,false,false,false };
+int   sum_count = 0;           // how many swords launched so far
+float sum_timer = 0.0f;        // delay between launching swords
+// Final evenly-spaced parking angles
+float sum_final[4] = { 0.0f, 90.0f, 180.0f, 270.0f };
+float sum_selfAngle[4] = { 0.0f, 0.0f, 0.0f, 0.0f };  // self-rotation (earth spin)
 
 // ============================================================
 //  Texture  (Practical 7)
@@ -161,7 +163,7 @@ int    texMode = 0;   // 0=textured  1=colour only  (T key cycles)
 
 GLuint loadBMP(const char* filename)
 {
-    HBITMAP hBMP = (HBITMAP)LoadImageA(NULL, filename, IMAGE_BITMAP, 0, 0,LR_LOADFROMFILE | LR_CREATEDIBSECTION);
+    HBITMAP hBMP = (HBITMAP)LoadImageA(NULL, filename, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION);
 
     if (!hBMP) return 0;   // file not found - app still runs untextured
 
@@ -247,12 +249,12 @@ void getCurrentRGB(float& r, float& g, float& b)
 // ============================================================
 //  Helper: set robe colour based on current selection
 // ============================================================
-void applyElementColour()   
+void applyElementColour()
 {
     float r, g, b;
     getCurrentRGB(r, g, b);
     glColor3f(r, g, b);
-    
+
 }
 
 // ============================================================
@@ -657,8 +659,11 @@ void drawSwordParticles(float attackEnergy)
 
 void applySwordTransform(float bobAngle, float side)
 {
-    if (summonDrawing) return; // orbit matrix already set externally
-
+    // SUMMON MODE phases 1+2: completely skip drawing back swords
+    if (summonPhase >= 1 && !ultimateAttackOn)
+        return;
+    
+    float bobY = sinf(bobAngle * PI / 180.0f) * 0.28f;
 
     // =========================================================
     //  THE ULTIMATE GATLING GUN ATTACK
@@ -829,7 +834,7 @@ void drawFireSword(float bobAngle, float side)
     // RED OVAL GLOW AROUND BLADE
     // A stretched ellipsoid sitting along the blade length
     // =====================================================
-// Fire glow — animated like a living flame
+// Fire glow   animated like a living flame
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
     glDepthMask(GL_FALSE);
@@ -846,18 +851,18 @@ void drawFireSword(float bobAngle, float side)
         // Phase offset for layers
         float layerPhase = t * 2.5f;
 
-        // 1. Moderate pulse — Increased from 0.6f to 1.1f
+        // 1. Moderate pulse   Increased from 0.6f to 1.1f
         float breathe = sinf(idleTimer * 1.1f + layerPhase) * 0.11f;
 
-        // 2. Faster flicker — Increased from 2.2f/3.5f to 4.2f/6.0f
+        // 2. Faster flicker   Increased from 2.2f/3.5f to 4.2f/6.0f
         // This gives back that "fire" energy without being too jittery
         float flicker = sinf(idleTimer * 4.2f + layerPhase * 1.8f) * 0.05f
             + sinf(idleTimer * 6.0f + layerPhase * 0.7f) * 0.025f;
 
-        // 3. Upward drift — Increased from 0.8f to 1.4f
+        // 3. Upward drift   Increased from 0.8f to 1.4f
         float drift = sinf(idleTimer * 1.4f + layerPhase * 1.2f) * 0.035f * t;
 
-        // 4. Side sway — Increased from 0.4f to 0.9f
+        // 4. Side sway   Increased from 0.4f to 0.9f
         float sway = sinf(idleTimer * 0.9f + layerPhase * 0.5f) * 0.010f * t;
 
         // Apply animation to scale
@@ -872,8 +877,8 @@ void drawFireSword(float bobAngle, float side)
 
         glPushMatrix();
         glTranslatef(sway, baseY + 0.65f + drift, 0.0f);
-        glScalef(sX * 1.5f, sY, sZ);
-        glColor4f(1.0, 0, 0, alpha / 3.0f);
+        glScalef(sX * 1.2f, sY, sZ);
+        glColor4f(0.8, 0.2, 0, alpha /6.0f);
         gluSphere(quad, 1.0f, 16, 16);
         glPopMatrix();
     }
@@ -882,7 +887,7 @@ void drawFireSword(float bobAngle, float side)
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDisable(GL_BLEND);
 
-    
+
 
     // =====================================================
     // Blade center ridge glow
@@ -1161,18 +1166,18 @@ void drawNatureSword(float bobAngle, float side)
         // Phase offset for layers
         float layerPhase = t * 2.5f;
 
-        // 1. Moderate pulse — Increased from 0.6f to 1.1f
+        // 1. Moderate pulse   Increased from 0.6f to 1.1f
         float breathe = sinf(idleTimer * 1.1f + layerPhase) * 0.11f;
 
-        // 2. Faster flicker — Increased from 2.2f/3.5f to 4.2f/6.0f
+        // 2. Faster flicker   Increased from 2.2f/3.5f to 4.2f/6.0f
         // This gives back that "fire" energy without being too jittery
         float flicker = sinf(idleTimer * 4.2f + layerPhase * 1.8f) * 0.05f
             + sinf(idleTimer * 6.0f + layerPhase * 0.7f) * 0.025f;
 
-        // 3. Upward drift — Increased from 0.8f to 1.4f
+        // 3. Upward drift   Increased from 0.8f to 1.4f
         float drift = sinf(idleTimer * 1.4f + layerPhase * 1.2f) * 0.035f * t;
 
-        // 4. Side sway — Increased from 0.4f to 0.9f
+        // 4. Side sway   Increased from 0.4f to 0.9f
         float sway = sinf(idleTimer * 0.9f + layerPhase * 0.5f) * 0.010f * t;
 
         // Apply animation to scale
@@ -1186,13 +1191,12 @@ void drawNatureSword(float bobAngle, float side)
 
 
         glPushMatrix();
-        glTranslatef(sway, baseY + 0.65f + drift, 0.0f);
+        glTranslatef(sway, baseY + 0.6f + drift, 0.0f);
 
         // Apply the scales to the sphere to make it an oval
         glScalef(sX, sY, sZ);
 
-        // Pure intense Red
-        glColor4f(0.30f, 1.00f, 0.50f, alpha/4);
+        glColor4f(0.30f, 1.00f, 0.50f, alpha/10);
 
         // Back to the oval glow
         gluSphere(quad, 1.0f, 16, 16);
@@ -1470,18 +1474,18 @@ void drawWaterSword(float bobAngle, float side)
         // Phase offset for layers
         float layerPhase = t * 2.5f;
 
-        // 1. Moderate pulse — Increased from 0.6f to 1.1f
+        // 1. Moderate pulse   Increased from 0.6f to 1.1f
         float breathe = sinf(idleTimer * 1.1f + layerPhase) * 0.11f;
 
-        // 2. Faster flicker — Increased from 2.2f/3.5f to 4.2f/6.0f
+        // 2. Faster flicker   Increased from 2.2f/3.5f to 4.2f/6.0f
         // This gives back that "fire" energy without being too jittery
         float flicker = sinf(idleTimer * 4.2f + layerPhase * 1.8f) * 0.05f
             + sinf(idleTimer * 6.0f + layerPhase * 0.7f) * 0.025f;
 
-        // 3. Upward drift — Increased from 0.8f to 1.4f
+        // 3. Upward drift   Increased from 0.8f to 1.4f
         float drift = sinf(idleTimer * 1.4f + layerPhase * 1.2f) * 0.035f * t;
 
-        // 4. Side sway — Increased from 0.4f to 0.9f
+        // 4. Side sway   Increased from 0.4f to 0.9f
         float sway = sinf(idleTimer * 0.9f + layerPhase * 0.5f) * 0.010f * t;
 
         // Apply animation to scale
@@ -1500,7 +1504,7 @@ void drawWaterSword(float bobAngle, float side)
         // Apply the scales to the sphere to make it an oval
         glScalef(sX, sY, sZ);
 
-        glColor4f(0.10f, 0.40f, 1.00f, alpha/4);
+        glColor4f(0.10f, 0.40f, 1.00f, alpha / 8);
 
         // Back to the oval glow
         gluSphere(quad, 1.0f, 16, 16);
@@ -1732,18 +1736,18 @@ void drawWindSword(float bobAngle, float side)
         // Phase offset for layers
         float layerPhase = t * 2.5f;
 
-        // 1. Moderate pulse — Increased from 0.6f to 1.1f
+        // 1. Moderate pulse   Increased from 0.6f to 1.1f
         float breathe = sinf(idleTimer * 1.1f + layerPhase) * 0.11f;
 
-        // 2. Faster flicker — Increased from 2.2f/3.5f to 4.2f/6.0f
+        // 2. Faster flicker   Increased from 2.2f/3.5f to 4.2f/6.0f
         // This gives back that "fire" energy without being too jittery
         float flicker = sinf(idleTimer * 4.2f + layerPhase * 1.8f) * 0.05f
             + sinf(idleTimer * 6.0f + layerPhase * 0.7f) * 0.025f;
 
-        // 3. Upward drift — Increased from 0.8f to 1.4f
+        // 3. Upward drift   Increased from 0.8f to 1.4f
         float drift = sinf(idleTimer * 1.4f + layerPhase * 1.2f) * 0.035f * t;
 
-        // 4. Side sway — Increased from 0.4f to 0.9f
+        // 4. Side sway   Increased from 0.4f to 0.9f
         float sway = sinf(idleTimer * 0.9f + layerPhase * 0.5f) * 0.010f * t;
 
         // Apply animation to scale
@@ -1757,11 +1761,11 @@ void drawWindSword(float bobAngle, float side)
 
 
         glPushMatrix();
-        glTranslatef(sway, baseY + 0.65f + drift, 0.0f);
+        glTranslatef(sway, baseY + 0.7f + drift, 0.0f);
         // Apply the scales to the sphere to make it an oval
         glScalef(sX, sY, sZ);
 
-        glColor4f(0.80f, 0.80f, 0.80f, alpha / 6);
+        glColor4f(0.80f, 0.80f, 0.80f, alpha/12);
 
         // Back to the oval glow
         gluSphere(quad, 1.0f, 16, 16);
@@ -1779,14 +1783,14 @@ void drawWindSword(float bobAngle, float side)
     drawBladePrism(0.004f, 0.018f, 0.001f, 0.018f, 1.55f); glPopMatrix();
 
     // =====================================================
-    // GUARD ring — silverSword texture on the ring tubes
+    // GUARD ring   silverSword texture on the ring tubes
     // =====================================================
     bool useSilverTex = (texMode == 0 && texWhiteHandle != 0);
 
     float ringR = 0.072f, tubeR = 0.010f, ringR2 = 0.055f, tubeR2 = 0.006f;
     int ringSegs = 20;
 
-    // Outer ring — silverSword texture
+    // Outer ring   silverSword texture
     if (useSilverTex) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
@@ -1807,7 +1811,7 @@ void drawWindSword(float bobAngle, float side)
     }
     if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // Inner ring — silverSword texture
+    // Inner ring   silverSword texture
     if (useSilverTex) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
@@ -1828,7 +1832,7 @@ void drawWindSword(float bobAngle, float side)
     }
     if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // Wings — silverSword texture
+    // Wings   silverSword texture
     if (useSilverTex) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
@@ -1853,7 +1857,7 @@ void drawWindSword(float bobAngle, float side)
     }
     if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // Wing tips — silverSword texture
+    // Wing tips   silverSword texture
     if (useSilverTex) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
@@ -1866,7 +1870,7 @@ void drawWindSword(float bobAngle, float side)
     glPushMatrix(); glTranslatef(0.121f, 0.132f, 0); gluSphere(quad, 0.009f, 7, 7); glPopMatrix();
     if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // Lower wings — silverSword texture
+    // Lower wings   silverSword texture
     if (useSilverTex) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
@@ -1888,7 +1892,7 @@ void drawWindSword(float bobAngle, float side)
     }
     if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // Lower wing tips — silverSword texture
+    // Lower wing tips   silverSword texture
     if (useSilverTex) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
@@ -1902,7 +1906,7 @@ void drawWindSword(float bobAngle, float side)
     if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
     // =====================================================
-    // GEM — blueSword texture on the blue oval gem
+    // GEM   blueSword texture on the blue oval gem
     // =====================================================
     bool useGemTex = (texMode == 0 && texBlueSword != 0);
     if (useGemTex) {
@@ -1931,7 +1935,7 @@ void drawWindSword(float bobAngle, float side)
     glPopMatrix();
 
     // =====================================================
-    // HANDLE — whiteSwordHandle texture
+    // HANDLE   whiteSwordHandle texture
     // =====================================================
     bool useHandleTex = (texMode == 0 && texWhiteHandle != 0);
     if (useHandleTex) {
@@ -1955,7 +1959,7 @@ void drawWindSword(float bobAngle, float side)
     glPushMatrix(); glTranslatef(0, -0.32f, 0); glRotatef(-90, 1, 0, 0);
     gluDisk(quad, 0, 0.022f, 8, 1); glPopMatrix();
 
-    // Handle rings — silverSword texture
+    // Handle rings   silverSword texture
     if (useSilverTex) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
@@ -1974,7 +1978,7 @@ void drawWindSword(float bobAngle, float side)
     }
     if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // POMMEL — silverSword texture
+    // POMMEL   silverSword texture
     if (useSilverTex) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
@@ -1987,7 +1991,7 @@ void drawWindSword(float bobAngle, float side)
     gluSphere(quad, 0.055f, 10, 8); glPopMatrix();
     if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // Pommel needle tip — no texture
+    // Pommel needle tip   no texture
     glColor3f(0.86f, 0.88f, 0.94f);
     glPushMatrix(); glTranslatef(0, -0.32f, 0); glRotatef(90, 1, 0, 0);
     gluCylinder(quad, 0.014f, 0.001f, 0.12f, 8, 2); glPopMatrix();
@@ -1995,52 +1999,113 @@ void drawWindSword(float bobAngle, float side)
     glPopMatrix();
 }
 
-void drawSwords(float bobAngle)
+//sowrd effect
+void drawSwordChangeEffect()
 {
-    // SUMMON MODE: draw individual swords at their own angles/radii
-    if (summonPhase >= 3)
+    if (!colourChangeEffect) return;
+    if (isDrawingShadow)     return;
+
+    float r, g, b;
+    getCurrentRGB(r, g, b);
+
+    float pulse = sinf(colourChangeTimer * PI * 8.0f) * 0.5f + 0.5f;
+
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_DEPTH_BUFFER_BIT);
+    glDisable(GL_LIGHTING);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    glDepthMask(GL_FALSE);
+
+    // Draw effect on BOTH sword positions (left and right)
+    float swordSides[2] = { 1.0f, -1.0f };
+
+    for (int s = 0; s < 2; s++)
     {
-        summonDrawing = true;
+        float side = swordSides[s];
 
-        for (int i = 0; i < 4; i++)
+        // Match exact sword idle position from applySwordTransform()
+        float bobY = sinf(bobAngle * PI / 180.0f) * 0.28f;
+        float swordX = -side * 1.3f;
+        float swordY = 3.0f + bobY / 2.0f;
+        float swordZ = -0.6f;
+
+        // --- 1. SPINNING RING around the sword ---
+        int   segments = 32;
+        float ringRadius = 0.15f + colourChangeTimer * 0.4f;
+        float ringAlpha = colourChangeFlash * 0.8f;
+
+        glBegin(GL_TRIANGLE_STRIP);
+        for (int i = 0; i <= segments; i++)
         {
-            if (!sword_active[i]) continue; // not launched yet
+            float angle = (float)i / segments * 2.0f * PI
+                + colourChangeTimer * 6.0f; // spinning
 
-            float angleRad = sword_angles[i] * PI / 180.0f;
-            float sx = sinf(angleRad) * sword_radius[i];
-            float sz = cosf(angleRad) * sword_radius[i];
+            float cx = cosf(angle);
+            float cy = sinf(angle);
 
-            glPushMatrix();
-            glTranslatef(sx, 2.5f, sz);
-            // Tip faces OUTWARD: sword points away from character center
-            glRotatef(-sword_angles[i], 0.0f, 1.0f, 0.0f);
-            glRotatef(90.0f, 0.0f, 0.0f, 1.0f);
-            glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
+            glColor4f(r + 0.3f, g + 0.3f, b + 0.3f, 0.0f);
+            glVertex3f(swordX + cx * (ringRadius + 0.08f),
+                swordY + cy * (ringRadius + 0.08f),
+                swordZ);
 
-            switch (summonSwordType)
-            {
-            case 1:  drawFireSword(0.0f, 1.0f); break;
-            case 2:  drawNatureSword(0.0f, 1.0f); break;
-            case 3:  drawWaterSword(0.0f, 1.0f); break;
-            default: drawWindSword(0.0f, 1.0f); break;
-            }
-
-            glPopMatrix();
+            glColor4f(r, g, b, ringAlpha);
+            glVertex3f(swordX + cx * ringRadius,
+                swordY + cy * ringRadius,
+                swordZ);
         }
+        glEnd();
 
-        summonDrawing = false;
-        return;
+        // --- 2. BURST PARTICLES shooting out from sword ---
+        int numParticles = 24;
+        glBegin(GL_QUADS);
+        for (int i = 0; i < numParticles; i++)
+        {
+            float angle = (float)i / numParticles * 2.0f * PI;
+            float pRadius = colourChangeTimer * 1.8f;
+            float pX = swordX + cosf(angle) * pRadius;
+            float pY = swordY + sinf(angle) * pRadius;
+            float pSize = 0.05f * colourChangeFlash;
+            float pAlpha = colourChangeFlash * (0.6f + pulse * 0.4f);
+            if (pAlpha < 0.0f) pAlpha = 0.0f;
+
+            glColor4f(r + 0.3f, g + 0.3f, b + 0.3f, pAlpha);
+            glVertex3f(pX, pY + pSize, swordZ);
+            glVertex3f(pX + pSize, pY, swordZ);
+            glVertex3f(pX, pY - pSize, swordZ);
+            glVertex3f(pX - pSize, pY, swordZ);
+        }
+        glEnd();
+
+        // --- 3. VERTICAL FLASH along blade length ---
+        glBegin(GL_TRIANGLE_STRIP);
+        int bladeSegs = 16;
+        for (int i = 0; i <= bladeSegs; i++)
+        {
+            float t = (float)i / bladeSegs;
+            float alpha = colourChangeFlash * (1.0f - t) * pulse;
+            float width = 0.12f * (1.0f - t) * colourChangeFlash;
+
+            glColor4f(r + 0.4f, g + 0.4f, b + 0.4f, alpha);
+            glVertex3f(swordX - width, swordY - t * 1.6f, swordZ);
+
+            glColor4f(r, g, b, alpha * 0.3f);
+            glVertex3f(swordX + width, swordY - t * 1.6f, swordZ);
+        }
+        glEnd();
     }
 
-    // Phase 0-2: hide swords completely if summon started
-    if (summonPhase > 0) return;
+    glDepthMask(GL_TRUE);
+    glPopAttrib();
+}
 
-    // NORMAL MODE
+void drawSwords(float bobAngle)
+{
+    drawSwordChangeEffect();
     switch (robeColour)
     {
     case 1:
-        drawFireSword(bobAngle, 1.0f);
-        drawFireSword(bobAngle, -1.0f);
+        drawFireSword(bobAngle, 1.0f);   // right of screen = character's left
+        drawFireSword(bobAngle, -1.0f);   // left  of screen = character's right
         break;
     case 2:
         drawNatureSword(bobAngle, 1.0f);
@@ -2056,7 +2121,76 @@ void drawSwords(float bobAngle)
         break;
     }
 }
+void drawSummonSwords()
+{
+    // 1. Blend Factor
+    float t = sum_timer / 2.0f;
+    if (t > 1.0f) t = 1.0f;
 
+    // 2. POSITION BLENDING (Relative to character 0,0,0)
+    // Removed charX, charY, charZ from here!
+
+    // Start Center (Body - relative to character root)
+    float bodyX = 0.0f;
+    float bodyY = 1.2f;
+    float bodyZ = 0.0f;
+
+    // End Center (Hand - relative to character root)
+    float armRaiseFactor = summonArmAngle / 90.0f;
+    float handX = 0.36f + 0.2f;
+    float handY = (2.40f + (0.74f * armRaiseFactor)) - 0.8f;
+    float handZ = 1.0f;
+
+    // Current center
+    float curX = bodyX + (handX - bodyX) * t;
+    float curY = bodyY + (handY - bodyY) * t;
+    float curZ = bodyZ + (handZ - bodyZ) * t;
+
+    for (int i = 0; i < 4; i++)
+    {
+        // If the sword isn't active yet, don't draw anything
+        if (!sum_active[i]) continue;
+
+        float angleRad = sum_angle[i] * PI / 180.0f;
+        float orbitR = sum_radius[i];
+
+        if (orbitR <= 0.01f) continue;
+
+        glPushMatrix();
+        glTranslatef(curX, curY, curZ);
+
+        float sx, sy, sz;
+        if (t < 0.9f) {
+            sx = sinf(angleRad) * orbitR;
+            sy = 0.0f;
+            sz = cosf(angleRad) * orbitR;
+        }
+        else {
+            sx = cosf(angleRad) * orbitR;
+            sy = sinf(angleRad) * orbitR;
+            sz = 0.0f;
+        }
+
+        glTranslatef(sx, sy, sz);
+
+        // If the sword is at 0,0,0 relative to the center, 
+        // skip drawing it to prevent the "between legs" sword.
+        if (sx == 0.0f && sy == 0.0f && sz == 0.0f && orbitR == 0.0f) {
+            glPopMatrix();
+            continue;
+        }
+
+        glRotatef(sum_selfAngle[i], 0.0f, 1.0f, 0.0f);
+        glScalef(0.5f, 0.5f, 0.5f);
+
+        if (i == 0)      drawWindSword(0, 1);
+        else if (i == 1) drawFireSword(0, 1);
+        else if (i == 2) drawNatureSword(0, 1);
+        else if (i == 3) drawWaterSword(0, 1);
+
+        glPopMatrix();
+    }
+}
 // ============================================================
 //  Draw halo ring (series of rectangular segments)
 // ============================================================
@@ -2098,7 +2232,7 @@ void drawHalo()
 
     // Save current states and set up "Glow Mode"
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_DEPTH_BUFFER_BIT);
-	glDisable(GL_LIGHTING);     // since Halos emit light, turn off lighting so that it doesnt get darkened by shadows
+    glDisable(GL_LIGHTING);     // since Halos emit light, turn off lighting so that it doesnt get darkened by shadows
     glEnable(GL_BLEND);         // Turn on transparency
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);      // Prevent the invisible parts of the glow from cutting out the swords/background
@@ -2282,7 +2416,7 @@ void drawGauntlet(float rTop, float rBot, float h, float mirror)
     glColor3f(0.45f, 0.52f, 0.65f);
 
     bool useGauntletTex = (texMode == 0 && texGauntlet != 0);
-   
+
     glPushMatrix();
     if (useGauntletTex) {
         glEnable(GL_TEXTURE_2D);
@@ -2511,24 +2645,18 @@ void drawArm(float shoulderAngle, float mirror, bool castBlend, float spreadAngl
     glPushMatrix();
     glTranslatef(0.0f, -0.74f, 0.13f);
     glRotatef(160.0f, 1.0f, 0.0f, 0.0f);
-<<<<<<< HEAD
-    glRotatef(mirror * -80.0f, 0.0f, 1.0f, 0.0f);
-
-    // If this is the RIGHT arm (mirror=1) and summon is active, tilt palm upward
-    if (mirror > 0 && summonPhase >= 2)
-        glRotatef(-summonPalmAngle, 1.0f, 0.0f, 0.0f);
-
-    glScalef(0.8f, 0.8f, 0.8f);
-    drawHand(mirror);
-=======
-
-    // Twist the wrist inwards so his palms face his body
     glRotatef(mirror * (-80.0f + palmAngle), 0.0f, 1.0f, 0.0f);
-    
+
+    // Summon: tilt right palm upward + Z-tilt hand when palm raises
+    if (mirror > 0.0f && summonPhase >= 2) {
+        glRotatef(-summonPalmAngle, 1.0f, 0.0f, 0.0f);
+        // Rotate hand -45 degrees on Z as palm raises (0->-45 as palmAngle goes 0->90)
+        float handTilt = (summonPalmAngle / 90.0f) * 45.0f;
+        glRotatef(handTilt, 0.0f, 0.0f, 1.0f);
+    }
+
     glScalef(0.8f, 0.8f, 0.8f);
     drawHand(mirror, castBlend);
-
->>>>>>> f356c2747b1784da3500d306a9020d3d823e11e2
     glPopMatrix();
 
     glPopMatrix(); // End whole arm
@@ -2555,9 +2683,9 @@ void drawFlippedCollar()
     // Define the heights of horizontal stripes (trim thickness)
     float hBase = 0.19f;  // 0.0 to 0.19 is the main White fabric
     float hBlue = 0.23f;  // 0.19 to 0.23 is the inner Light Blue line
-                          // 0.23 to 0.25 is the outer Gold edge
+    // 0.23 to 0.25 is the outer Gold edge
 
-    // Calculate radius at these specific heights to keep the slant straight
+// Calculate radius at these specific heights to keep the slant straight
     float rBase = botR + (topR - botR) * (hBase / totalH);
     float rBlue = botR + (topR - botR) * (hBlue / totalH);
 
@@ -2711,7 +2839,7 @@ void drawShoulderExtensions()
 {
     float tipX = 0.56f;
     float zEdge = 0.23f;
-	float goldOut = 0.02f; // How much the gold outline extends beyond the main fabric
+    float goldOut = 0.02f; // How much the gold outline extends beyond the main fabric
 
     // --- 1. BACK CAPELET ---
     glPushMatrix();
@@ -2777,7 +2905,7 @@ void drawShoulderExtensions()
     glEnd();
     glPopMatrix();
 
-// --- 2. FRONT LAPELS ---
+    // --- 2. FRONT LAPELS ---
     for (int side = -1; side <= 1; side += 2)
     {
         //Main element lapel (outer layer)
@@ -2792,17 +2920,17 @@ void drawShoulderExtensions()
         if (side == -1) {
             // Left Chest Lapel
             glTexCoord2f(0.0f, 1.0f);  glVertex3f(-relTipX, 0.0f, 0.0f);
-            
-            glTexCoord2f(0.2f, 0.65f); glVertex3f(-0.12f, -0.35f, 0.26f); 
-            
+
+            glTexCoord2f(0.2f, 0.65f); glVertex3f(-0.12f, -0.35f, 0.26f);
+
             glTexCoord2f(0.4f, 1.0f);  glVertex3f(0.0f, 0.05f, zEdge);
         }
         else {
             // Right Chest Lapel
             glTexCoord2f(0.6f, 1.0f);  glVertex3f(0.0f, 0.05f, zEdge);
-            
-            glTexCoord2f(0.8f, 0.65f); glVertex3f(0.12f, -0.35f, 0.26f);  
-            
+
+            glTexCoord2f(0.8f, 0.65f); glVertex3f(0.12f, -0.35f, 0.26f);
+
             glTexCoord2f(1.0f, 1.0f);  glVertex3f(relTipX, 0.0f, 0.0f);
         }
         glEnd();
@@ -3151,8 +3279,10 @@ void drawTorso()
 
     // 1. Base Tunic (Upper Body V-Taper Cylinder)
     applyElementColour();
-    if (useRobeTex) { glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D, texRobe); }
+    if (useRobeTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texRobe);
+    }
     glPushMatrix();
     glTranslatef(0.0f, 1.90f, 0.0f);
     glScalef(1.0f, 1.0f, 0.50f);
@@ -3316,7 +3446,7 @@ void drawTorso()
         if (useArmourTex) glDisable(GL_TEXTURE_2D);
         glPopMatrix();
     }
-    
+
     // 4b. Shoulder Extensions (Fused Front & Back)
     glPushMatrix();
 
@@ -3431,7 +3561,7 @@ void drawTorso()
         float windResistance = -baseWind * walkBlend;
         float stepBounce = sinf(walkTimer * 2.0f) * (isSprinting ? 12.0f : 2.5f) * walkBlend;
         robeXRot += (windResistance + stepBounce);
-        
+
     }
 
     // Jumping Billow
@@ -3584,8 +3714,8 @@ void drawLeg(float xPos, float mirror, float kneeAngle)
     glPopMatrix();
     if (usePantsTex) glDisable(GL_TEXTURE_2D);
 
-    // Gold ankle trim band (no texture — always gold)
-    // Gold ankle trim band — goldSword texture
+    // Gold ankle trim band (no texture   always gold)
+    // Gold ankle trim band   goldSword texture
     bool useGoldTex = (texMode == 0 && texGoldSword != 0);
     if (useGoldTex) {
         glEnable(GL_TEXTURE_2D);
@@ -3605,7 +3735,7 @@ void drawLeg(float xPos, float mirror, float kneeAngle)
     glPopMatrix();
     if (useGoldTex) glDisable(GL_TEXTURE_2D);
 
-    // Thin second gold ring — goldSword texture
+    // Thin second gold ring   goldSword texture
     if (useGoldTex) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texGoldSword);
@@ -3636,7 +3766,7 @@ void drawBoot(float mirror)
     bool useBootTex = (texMode == 0 && texBoot != 0);
 
     // =============================================
-    //  SHAPE 1: SOLE — no texture, kept very dark
+    //  SHAPE 1: SOLE   no texture, kept very dark
     // =============================================
     float soleW = 0.115f;
     float soleF = 0.30f;
@@ -3672,7 +3802,7 @@ void drawBoot(float mirror)
     glEnd();
 
     // =============================================
-    //  SHAPE 2: SHAFT — boot texture
+    //  SHAPE 2: SHAFT   boot texture
     // =============================================
     float shW = 0.098f;
     float shD = 0.088f;
@@ -3716,7 +3846,7 @@ void drawBoot(float mirror)
     if (useBootTex) glDisable(GL_TEXTURE_2D);
 
     // =============================================
-    //  SHAPE 3: TRIANGLE WEDGE — boot texture
+    //  SHAPE 3: TRIANGLE WEDGE   boot texture
     // =============================================
     float sW = 0.5f;
     float sY0 = 1.0f;
@@ -3803,7 +3933,7 @@ void drawBoot(float mirror)
     if (useBootTex) glDisable(GL_TEXTURE_2D);
 
     // =============================================
-    //  SHAPE 4: HALF SPHERE toe cap — boot texture
+    //  SHAPE 4: HALF SPHERE toe cap   boot texture
     // =============================================
     if (useBootTex) {
         glEnable(GL_TEXTURE_2D);
@@ -3854,7 +3984,7 @@ void drawBoot(float mirror)
             glEnd();
         }
 
-        // Closing disc — dark sole color, no texture
+        // Closing disc   dark sole color, no texture
         if (useBootTex) glDisable(GL_TEXTURE_2D);
         glColor3f(0.10f, 0.10f, 0.14f);
         glBegin(GL_TRIANGLE_FAN);
@@ -3893,7 +4023,7 @@ void drawCharacter()
     glTranslatef(charX, charY + idleBob, charZ);
     // 2. Rotate character to face the direction he is walking
     glRotatef(charFacing, 0.0f, 1.0f, 0.0f);
-    
+
     // NARUTO RUN LEAN: whole body tilts forward during sprint
     // sprintLean smoothly transitions 0->35 degrees
     glRotatef(sprintLean, 1.0f, 0.0f, 0.0f);
@@ -3903,7 +4033,7 @@ void drawCharacter()
     // ================================================
     float walkSwing = 0.0f;
     if (walkBlend > 0.0f) {
-		// Naruto run: much higher knee lift, faster tempo, and more aggressive leg swing when sprinting
+        // Naruto run: much higher knee lift, faster tempo, and more aggressive leg swing when sprinting
         float swingAmt = isSprinting ? 45.0f : 15.0f;
         walkSwing = sinf(walkTimer) * swingAmt * walkBlend;
     }
@@ -3968,7 +4098,7 @@ void drawCharacter()
     // ================================================
     //  TORSO / BODY
     // ================================================
-    
+
     // Torso Rotation
     glRotatef(torsoAngle, 0.0f, 1.0f, 0.0f);
     // Core upper body
@@ -3992,87 +4122,107 @@ void drawCharacter()
     // ================================================
     //  ARMS 
     // ================================================
-    // 1. --- BASE CALCULATIONS (Walking/Idle) ---
-// Base swing logic
-    float rightArmSwing = -walkSwing;
-    float leftArmSwing = walkSwing;
 
-    // Variables to pass into drawArm
-    float jumpSpread = 0.0f;
-    float castBlend = 0.0f;
+    // Arms swing in the opposite direction of the legs
+    float rightArmSwing = 0.0f;
+    float leftArmSwing = 0.0f;
 
-    // 2. --- PRIORITY: SPRINTING (Naruto Run) ---
-    // Only happens if we aren't attacking or summoning
-    if (isSprinting && walkBlend > 0.0f && !attackOn && !ultimateAttackOn && summonPhase < 1)
+    // Attack pose overrides walk swing
+    float raiseArm = 0.0f;   // arm that raises up (pointing to sky)
+    float sideArm = 0.0f;   // arm that extends sideways
+
+    if (attackOn)
     {
-        float sprintSwing = sinf(walkTimer) * 8.0f * walkBlend;
-        float trailAngle = 70.0f * walkBlend;
+        // Smooth ease-in using smoothstep on attackWindUp
+        float t = attackWindUp * attackWindUp * (3.0f - 2.0f * attackWindUp);
+
+        // Raised arm: rotates backward/upward (negative X = arm goes up in front)
+        raiseArm = -110.0f * t;   // -110 degrees = arm fully raised, hand pointing up
+
+        // Side arm: rotates outward on Z in drawArm via the mirror flare,
+        // we add extra X rotation here to push it out and slightly back
+        sideArm = 30.0f * t;    // positive = arm drops/extends outward
+    }
+
+    if (isSprinting && walkBlend > 0.0f)
+    {
+        // Naruto arms: both arms trail back
+        // Base angle is large positive (pointing backward = +X rotation on shoulder)
+        // Small swing oscillation added on top so they're not completely frozen
+        float sprintSwing = sinf(walkTimer) * 8.0f * walkBlend;  // tiny oscillation
+        float trailAngle = 70.0f * walkBlend;  // arms pulled back 70 degrees
+
+        // Right arm trails back, left arm trails back, small alternating oscillation
         rightArmSwing = trailAngle + sprintSwing;
         leftArmSwing = trailAngle - sprintSwing;
     }
-
-    // 3. --- PRIORITY: REGULAR ATTACK ---
-    float rightFinal = rightArmSwing;
-    float leftFinal = leftArmSwing;
-
-    if (attackOn && !ultimateAttackOn && summonPhase < 1)
+    else if (!attackOn)
     {
-        // Smoothstep for the wind-up
-        float t = attackWindUp * attackWindUp * (3.0f - 2.0f * attackWindUp);
-        float raiseArm = -110.0f * t; // Arm goes up/back
-        float sideArm = 30.0f * t;    // Arm goes out
-
-        // Swap roles based on attackPhase
-        rightFinal = (attackPhase == 0) ? sideArm : raiseArm;
-        leftFinal = (attackPhase == 0) ? raiseArm : sideArm;
-        castBlend = t;
+        // Normal walk: arms swing opposite to legs
+        rightArmSwing = -walkSwing;
+        leftArmSwing = walkSwing;
     }
 
-    // 4. --- PRIORITY: SUMMON / ULTIMATE (The "Save") ---
-    // This is the most important state; it overrides everything else
-    if (ultimateAttackOn || summonPhase >= 1)
-    {
-        float liftProgress = ultimateTimer * 2.5f; // Speed of the arm raise
-        if (liftProgress > 1.0f) liftProgress = 1.0f;
+    // attackPhase 0: right arm raises, left extends out
+    // attackPhase 1: left arm raises, right extends out
+    float rightFinal = attackOn ? (attackPhase == 0 ? sideArm : raiseArm) : rightArmSwing;
+    float leftFinal = attackOn ? (attackPhase == 0 ? raiseArm : sideArm) : leftArmSwing;
 
-        // Reverse the arm if the timer is ending
-        if (ultimateAttackOn && ultimateTimer > 11.5f) {
-            liftProgress = (12.5f - ultimateTimer);
+    // --- Majestic Leap Arms (Z-Axis Spread) ---
+    float jumpSpread = 0.0f;
+    bool castBlend = 0.0f;
+
+    if (attackOn) {
+        castBlend = attackWindUp;
+    }
+
+    if (ultimateAttackOn) {
+        // Calculate how fast the arms should raise.
+        // ultimateTimer advances at 2.5x real speed. Multiplying by 2.0f means 
+        // the arms will finish lifting in the first ~0.2 real-world seconds.
+        float liftProgress = ultimateTimer * 2.0f;
+        if (liftProgress > 1.0f) liftProgress = 1.0f; // Lock it at 100% once fully raised
+
+        // If the ultimate is about to end (timer > 11.5 of 12.5), reverse the lift progress
+        if (ultimateTimer > 11.5f) {
+            liftProgress = 12.5f - ultimateTimer;
             if (liftProgress < 0.0f) liftProgress = 0.0f;
         }
 
+        // Smoothstep formula (t^2 * (3 - 2t)) gives ease-in-out feel
         float ease = liftProgress * liftProgress * (3.0f - 2.0f * liftProgress);
 
-        // Forces the Right Arm to point at the sky (-90 deg)
-        // and the Left Arm to a "casting" pose (-10 deg)
-        rightFinal = rightFinal + (-90.0f - rightFinal) * ease;
-        leftFinal = leftFinal + (-10.0f - leftFinal) * ease;
+        // blend from whatever the arms were doing (walking/idle) to the cast pose
+        rightFinal = rightArmSwing + (-90.0f - rightArmSwing) * ease;
+        leftFinal = leftArmSwing + (-10.0f - leftArmSwing) * ease;
 
         castBlend = ease;
     }
-
-    // 5. --- JUMPING OVERRIDE (Wing Spread) ---
-    // Only spreads if we are NOT attacking/summoning
-    if (isJumping && !attackOn && !ultimateAttackOn && summonPhase < 1)
-    {
+    else if (isJumping && !attackOn) {
+        // Cancel the forward/backward walking swing while in the air
         rightFinal = 0.0f;
         leftFinal = 0.0f;
-        jumpSpread = charY * 25.0f; // Arms spread wider the higher you are
-        if (jumpSpread > 65.0f) jumpSpread = 65.0f;
+        // Calculate the Z-axis wing spread based on height
+        jumpSpread = charY * 25.0f;
+        if (jumpSpread > 65.0f) jumpSpread = 65.0f; // Max spread limit
     }
 
-    // 6. --- FINAL DRAW CALLS ---
-    // The + armAngle + attackArmOffset adds the final rotation layer
-    drawArm(armAngle + attackArmOffset + rightFinal, 1.0f, castBlend, jumpSpread);
+    // Apply summon arm override
+    float rightFinalActual = rightFinal;
+    if (summonPhase >= 1)
+        rightFinalActual = -summonArmAngle;  // raise right arm upward
+
+    drawArm(armAngle + attackArmOffset + rightFinalActual, 1.0f, castBlend, jumpSpread);
     drawArm(armAngle + attackArmOffset + leftFinal, -1.0f, castBlend, jumpSpread);
+
     // ================================================
     //  NECK + HEAD
     // ================================================
     // Neck
     glColor3f(1.0f, 1.0f, 1.0f);
-    if (texMode == 0 && texSkin != 0) { 
+    if (texMode == 0 && texSkin != 0) {
         glEnable(GL_TEXTURE_2D);
-        glBindTexture(GL_TEXTURE_2D, texSkin); 
+        glBindTexture(GL_TEXTURE_2D, texSkin);
     }
     glPushMatrix();
     glTranslatef(0.0f, 2.45f, 0.0f);
@@ -4084,7 +4234,7 @@ void drawCharacter()
     glColor3f(1.0f, 1.0f, 1.0f);
     glPushMatrix();
     glTranslatef(0.0f, 2.80f, 0.0f);
-    glScalef(0.90f, 1.25f, 0.95f); 
+    glScalef(0.90f, 1.25f, 0.95f);
 
     gluSphere(quad, 0.22f, 14, 12);
 
@@ -4129,7 +4279,7 @@ void drawCharacter()
 
     int actualRobeColour = robeColour;
 
-    if (ultimateAttackOn) 
+    if (ultimateAttackOn)
     {
         // Summon 8 Swords (2 Fire, 2 Nature, 2 Water, 2 Spirit)
         for (int s = 0; s < 8; s++)
@@ -4151,30 +4301,89 @@ void drawCharacter()
     }
     else
     {
-		// Normal state: 2 swords orbiting (1 on each side)
-        for (int s = 0; s < 2; s++)
+        if (summonPhase == 0)
         {
-            float side = (s == 0) ? 1.0f : -1.0f;
-
-            glPushMatrix();
-
-            switch (robeColour)
+            drawSwordChangeEffect();
+            // Normal state: 2 swords orbiting (1 on each side)
+            for (int s = 0; s < 2; s++)
             {
-            case 1:  drawFireSword(bobAngle, side);   break;
-            case 2:  drawNatureSword(bobAngle, side); break;
-            case 3:  drawWaterSword(bobAngle, side);  break;
-            default: drawWindSword(bobAngle, side);   break;
-            }
+                float side = (s == 0) ? 1.0f : -1.0f;
 
-            glPopMatrix();
+                glPushMatrix();
+
+                switch (robeColour)
+                {
+                case 1:  drawFireSword(bobAngle, side);   break;
+                case 2:  drawNatureSword(bobAngle, side); break;
+                case 3:  drawWaterSword(bobAngle, side);  break;
+                default: drawWindSword(bobAngle, side);   break;
+                }
+
+                glPopMatrix();
+            }
         }
     }
-    
+
     glPopMatrix();
 
     robeColour = actualRobeColour;
 
-    glPopMatrix(); // end root transform
+
+    glPushMatrix();
+    glRotatef(-sprintLean, 1.0f, 0.0f, 0.0f);
+
+    // Only draw back swords when NOT in summon mode
+    if (summonPhase == 0)
+    {
+        int actualRobeColour = robeColour;
+
+        if (ultimateAttackOn)
+        {
+            for (int s = 0; s < 8; s++)
+            {
+                glPushMatrix();
+                currentUltimateIndex = s;
+                robeColour = s % 4;
+                switch (robeColour) {
+                case 1:  drawFireSword(bobAngle, 1.0f);   break;
+                case 2:  drawNatureSword(bobAngle, 1.0f); break;
+                case 3:  drawWaterSword(bobAngle, 1.0f);  break;
+                default: drawWindSword(bobAngle, 1.0f);   break;
+                }
+                glPopMatrix();
+            }
+            currentUltimateIndex = -1;
+        }
+        else
+        {
+            for (int s = 0; s < 2; s++)
+            {
+                float side = (s == 0) ? 1.0f : -1.0f;
+                glPushMatrix();
+                switch (robeColour)
+                {
+                case 1:  drawFireSword(bobAngle, side);   break;
+                case 2:  drawNatureSword(bobAngle, side); break;
+                case 3:  drawWaterSword(bobAngle, side);  break;
+                default: drawWindSword(bobAngle, side);   break;
+                }
+                glPopMatrix();
+            }
+        }
+        robeColour = actualRobeColour;
+    }
+
+    // phases 1, 2: nothing drawn here — swords are hidden
+    // phases 3, 4: drawSummonSwords() handles it below
+
+    glPopMatrix();
+
+    if (summonPhase >= 3)
+    {
+        drawSummonSwords();
+    }
+
+    glPopMatrix();
 }
 
 // ============================================================
@@ -4226,13 +4435,131 @@ float getDeltaTime()
     return delta;
 }
 
+///Special effect
+void drawColourChangeEffect()
+{
+    if (!colourChangeEffect) return;
+    if (isDrawingShadow)     return;
+
+    float r, g, b;
+    getCurrentRGB(r, g, b);
+
+    float pulse = sinf(colourChangeTimer * PI * 6.0f);
+
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_DEPTH_BUFFER_BIT);
+    glDisable(GL_LIGHTING);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    glDepthMask(GL_FALSE);
+
+    // --- 1. FULL SCREEN FLASH RING around character ---
+    int segments = 64;
+    for (int ring = 0; ring < 3; ring++)
+    {
+        float ringRadius = 0.8f + ring * 0.5f + (colourChangeTimer * 3.0f);
+        float ringAlpha = colourChangeFlash * (0.6f - ring * 0.15f) * (0.5f + pulse * 0.5f);
+        if (ringAlpha < 0.0f) ringAlpha = 0.0f;
+
+        glBegin(GL_TRIANGLE_STRIP);
+        for (int i = 0; i <= segments; i++)
+        {
+            float angle = (float)i / segments * 2.0f * PI;
+            float cx = cosf(angle);
+            float cz = sinf(angle);
+
+            glColor4f(r + 0.3f, g + 0.3f, b + 0.3f, 0.0f);
+            glVertex3f(cx * (ringRadius + 0.18f), 1.5f, cz * (ringRadius + 0.18f));
+
+            glColor4f(r, g, b, ringAlpha);
+            glVertex3f(cx * ringRadius, 1.5f, cz * ringRadius);
+        }
+        glEnd();
+    }
+
+    // --- 2. VERTICAL LIGHT PILLAR shooting upward ---
+    int pillarSegs = 32;
+    float pillarHeight = 5.0f + colourChangeTimer * 4.0f;
+    for (int layer = 0; layer < 5; layer++)
+    {
+        float layerR = 0.10f + layer * 0.08f;
+        float layerAlpha = colourChangeFlash * (0.5f - layer * 0.08f);
+        if (layerAlpha < 0.0f) layerAlpha = 0.0f;
+
+        glBegin(GL_TRIANGLE_STRIP);
+        for (int i = 0; i <= pillarSegs; i++)
+        {
+            float angle = (float)i / pillarSegs * 2.0f * PI;
+            float cx = cosf(angle) * layerR;
+            float cz = sinf(angle) * layerR;
+
+            glColor4f(r + 0.4f, g + 0.4f, b + 0.4f, layerAlpha);
+            glVertex3f(charX + cx, charY + 0.0f, charZ + cz);
+
+            glColor4f(r, g, b, 0.0f);
+            glVertex3f(charX + cx, charY + pillarHeight, charZ + cz);
+        }
+        glEnd();
+    }
+
+    // --- 3. BURST PARTICLES exploding outward ---
+    int numParticles = 60;
+    glBegin(GL_QUADS);
+    for (int i = 0; i < numParticles; i++)
+    {
+        float angle = (float)i / numParticles * 2.0f * PI;
+        float speed = 2.5f + fmodf((float)i * 0.37f, 1.5f);
+        float pRadius = colourChangeTimer * speed;
+        float pY = charY + 1.5f + sinf(angle * 3.0f) * 0.8f
+            + colourChangeTimer * 1.5f;
+        float pX = charX + cosf(angle) * pRadius;
+        float pZ = charZ + sinf(angle) * pRadius;
+        float pSize = 0.06f * colourChangeFlash;
+        float pAlpha = colourChangeFlash * (0.5f + pulse * 0.3f);
+        if (pAlpha < 0.0f) pAlpha = 0.0f;
+
+        glColor4f(r + 0.2f, g + 0.2f, b + 0.2f, pAlpha);
+        glVertex3f(pX, pY + pSize, pZ);
+        glVertex3f(pX + pSize, pY, pZ);
+        glVertex3f(pX, pY - pSize, pZ);
+        glVertex3f(pX - pSize, pY, pZ);
+    }
+    glEnd();
+
+    // --- 4. GROUND SHOCKWAVE ring ---
+    for (int ring = 0; ring < 2; ring++)
+    {
+        float waveR = colourChangeTimer * (4.0f + ring * 2.0f);
+        float waveAlpha = colourChangeFlash * (0.5f - ring * 0.15f);
+        if (waveAlpha < 0.0f) waveAlpha = 0.0f;
+
+        glBegin(GL_TRIANGLE_STRIP);
+        for (int i = 0; i <= segments; i++)
+        {
+            float angle = (float)i / segments * 2.0f * PI;
+            float cx = cosf(angle);
+            float cz = sinf(angle);
+
+            glColor4f(r, g, b, waveAlpha);
+            glVertex3f(charX + cx * waveR, 0.02f, charZ + cz * waveR);
+            glColor4f(r, g, b, 0.0f);
+            glVertex3f(charX + cx * (waveR + 0.4f), 0.02f, charZ + cz * (waveR + 0.4f));
+        }
+        glEnd();
+    }
+
+    glDepthMask(GL_TRUE);
+    glPopAttrib();
+}
+
+
+
 // ============================================================
 //  Main display function (called every frame in message loop)
 // ============================================================
 void display()
 {
     float dt = getDeltaTime();   // seconds since last frame (~0.016 at 60fps)
-    
+
     float moveSpeed = 6.0f * dt;
 
     // Raw Keyboard Input
@@ -4361,7 +4688,7 @@ void display()
             ultimateAttackOn = false;
             ultimateTimer = 0.0f;
         }
-    }   
+    }
 
     if (attackOn)
     {
@@ -4407,69 +4734,108 @@ void display()
 
     if (haloSpinOn)
     {
-        haloAngle += dt * 60.0f;            // 60 degrees per second = one full spin per 6s
+        haloAngle += dt * 60.0f;
         if (haloAngle >= 360.0f) haloAngle -= 360.0f;
     }
 
-    // --- Summon animation update ---
-    if (summonPhase == 1)
+    // Colour change flash effect timer
+    if (colourChangeEffect)
     {
-        // Phase 1: waiting for U key presses — do nothing automatically
-        // arm is raised manually via U key
-    }
-    else if (summonPhase == 3)
-    {
-        // Swords come out one by one from the RIGHT SIDE
-        summonSwordTimer += dt;
-
-        if (summonSwordCount < 4 && summonSwordTimer > 0.5f)
+        colourChangeTimer += dt;
+        colourChangeFlash = 1.0f - (colourChangeTimer / 1.2f);
+        if (colourChangeFlash < 0.0f) colourChangeFlash = 0.0f;
+        if (colourChangeTimer >= 1.2f)
         {
-            sword_active[summonSwordCount] = true;
-            sword_angles[summonSwordCount] = 0.0f;
-            sword_radius[summonSwordCount] = 0.0f;
-            summonSwordCount++;
-            summonSwordTimer = 0.0f;
+            colourChangeEffect = false;
+            colourChangeTimer = 0.0f;
+            colourChangeFlash = 0.0f;
+        }
+    }
+
+    // ---- Summon sword animation update ----
+    if (summonPhase == 1) {
+        summonArmAngle += dt * 90.0f;   // takes ~1 seconds to reach 90
+        if (summonArmAngle >= 90.0f) {
+            summonArmAngle = 90.0f;
+            summonPhase = 2;
+        }
+    }
+    if (summonPhase == 2) {
+        summonPalmAngle += dt * 90.0f;  // takes ~1 seconds to reach 90
+        if (summonPalmAngle >= 90.0f) {
+            summonPalmAngle = 90.0f;
+            summonPhase = 3;
+            sum_timer = 0.6f;
+        }
+    }
+    if (summonPhase == 3)
+    {
+        // --- STEP A: INITIALIZE ALL 4 ---
+        if (sum_count == 0)
+        {
+            for (int i = 0; i < 4; i++) {
+                sum_active[i] = true;
+                sum_radius[i] = 1.2f;  // Start wide (around body)
+                sum_angle[i] = i * 90.0f; // Start at different sides of the body
+                sum_parked[i] = false;
+                sum_final[i] = i * 90.0f; // Final positions: 0, 90, 180, 270
+                sum_selfAngle[i] = 0.0f;
+            }
+            sum_count = 4;
+            sum_timer = 0.0f; // We use this as a "Transition Lerp" timer
         }
 
-        bool allParked = (summonSwordCount == 4);
-        for (int i = 0; i < summonSwordCount; i++)
-        {
-            if (sword_parked[i]) continue;
+        sum_timer += dt;
+        bool allParked = true;
 
-            // Fly out to full radius
-            if (sword_radius[i] < 1.2f)
-            {
-                sword_radius[i] += dt * 2.0f;
-                if (sword_radius[i] > 1.2f) sword_radius[i] = 1.2f;
-            }
+        // How far we are in the "Moving to Hand" transition (0.0 to 1.0)
+        float transition = sum_timer / 2.0f; // Takes 2 seconds to move to palm
+        if (transition > 1.0f) transition = 1.0f;
 
-            // Spin around character
-            sword_angles[i] += dt * 120.0f;
-
-            // Check if completed one full lap and is near final resting angle
-            float final = sword_final[i];
-            if (sword_angles[i] >= 360.0f + final - 5.0f)
-            {
-                sword_angles[i] = final;
-                sword_parked[i] = true;
-            }
-
-            if (!sword_parked[i]) allParked = false;
-        }
-
-        if (summonSwordCount == 4 && allParked)
-            summonPhase = 4;
-    }
-    else if (summonPhase == 4)
-    {
-        // Gentle slow orbit of all 4 swords
-        float spin = dt * 20.0f;
         for (int i = 0; i < 4; i++)
         {
-            sword_angles[i] += spin;
-            if (sword_angles[i] >= 360.0f) sword_angles[i] -= 360.0f;
+            if (sum_parked[i]) {
+                sum_selfAngle[i] += dt * 90.0f;
+                continue;
+            }
+
+            allParked = false;
+
+            // 1. Orbit Rotation (Spins around the Y-axis while rising)
+            sum_angle[i] += dt * 500.0f;
+
+            // 2. Self-Spin
+            sum_selfAngle[i] += dt * 300.0f;
+
+            // 3. Shrink radius toward the hand as they arrive
+            float targetRadius = 0.6f;
+            if (sum_radius[i] > targetRadius) {
+                sum_radius[i] -= dt * 0.3f;
+            }
+
+            // 4. Staggered Stop Logic
+            // Sword 0 stops first, Sword 3 stops last
+            float stopThreshold = 720.0f + (i * 180.0f) + sum_final[i];
+            if (sum_angle[i] >= stopThreshold && transition >= 1.0f)
+            {
+                sum_angle[i] = sum_final[i];
+                sum_parked[i] = true;
+            }
+        }
+
+        if (allParked) summonPhase = 4;
+    }
+
+    if (summonPhase == 4)
+    {
+        // Continuous idle rotation around the Z-axis for the whole group
+        for (int i = 0; i < 4; i++)
+        {
+            sum_angle[i] += dt * 20.0f; // Slow "Ferris Wheel" rotation
+            sum_selfAngle[i] += dt * 90.0f; // Constant self-spin on Y
         }
     }
+    
 
     // --- Clear buffers ---
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -4545,235 +4911,15 @@ void display()
 
         if (lightOn) glEnable(GL_LIGHTING);
     }
-
+    drawColourChangeEffect();
     drawCharacter();
 }
 
 // ============================================================
 //  Window procedure - keyboard + mouse handling
 // ============================================================
-LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
-{
-    switch (msg)
-    {
-    case WM_DESTROY:
-        PostQuitMessage(0);
-        break;
-
-        // ---- Keyboard ----
-    case WM_KEYDOWN:
-        switch (wParam)
-        {
-        case VK_ESCAPE:
-            PostQuitMessage(0);
-            break;
-
-            // Projection toggle  (Practical 5)
-        case 'O':
-            usePersp = false;
-            setProjection();
-            break;
-        case 'P':
-            usePersp = true;
-            setProjection();
-            break;
-
-            // Right arm pose  (Practical 3 - isolated transform)
-        case VK_UP:
-            armAngle -= 5.0f;
-            if (armAngle < -90.0f) armAngle = -90.0f;
-            break;
-        case VK_DOWN:
-            armAngle += 5.0f;
-            if (armAngle > 30.0f) armAngle = 30.0f;
-            break;
-
-            // Animations
-        case 0x31: // 1 - toggle idle
-            idleOn = !idleOn;
-            break;
-        case 0x32: // 2 - trigger attack (one swing)
-            if (!attackOn)   // dont interrupt mid-attack
-            {
-                attackOn = true;
-                attackWindingUp = true;
-                attackStabbing = false;
-                attackWindUp = 0.0f;
-                attackStab = 0.0f;
-                attackTimer = 0.0f;
-            }
-            break;
-        case 0x33: // 3 - trigger ULTIMATE rapid attack
-            if (!attackOn && !ultimateAttackOn) {
-                ultimateAttackOn = true;
-                ultimateTimer = 0.0f;
-            }
-            break;
-        case 'H':  // H - toggle halo spin
-            haloSpinOn = !haloSpinOn;
-            break;
-
-            // Customisation
-        case 'C':
-            robeColour = (robeColour + 1) % 4;
-            break;
-        case 'T':   // cycle texture mode (Practical 7)
-            texMode = (texMode + 1) % 2;
-            break;
-        case 'X':   // toggle shadow (Practical 8)
-            shadowOn = !shadowOn;
-            break;
-        case 'L':
-            lightOn = !lightOn;
-            setLighting();
-            break;
-        case '5':  // Enter summon mode — hide back swords
-            if (summonPhase == 0)
-            {
-                summonSwordType = robeColour;
-                summonPhase = 1;        // waiting for U to raise arm
-                summonArmAngle = 0.0f;
-                summonPalmAngle = 0.0f;
-                summonSwordCount = 0;
-                summonSwordTimer = 0.0f;
-                swordFlyTimer = 0.0f;
-                for (int i = 0; i < 4; i++) {
-                    sword_active[i] = false;
-                    sword_parked[i] = false;
-                    sword_angles[i] = 0.0f;
-                    sword_radius[i] = 0.0f;
-                }
-            }
-            break;
-
-        case 'U':  // Manually raise arm +1 deg per press (phase 1 only)
-            if (summonPhase == 1)
-            {
-                summonArmAngle += 1.0f;
-                if (summonArmAngle >= 90.0f)
-                {
-                    summonArmAngle = 90.0f;
-                    summonPhase = 2;   // arm fully raised — now wait for I
-                }
-            }
-            break;
-
-        case 'I':  // Manually raise palm +1 deg per press (phase 2 only)
-            if (summonPhase == 2)
-            {
-                summonPalmAngle += 1.0f;
-                if (summonPalmAngle >= 90.0f)
-                {
-                    summonPalmAngle = 90.0f;
-                    summonPhase = 3;     // palm fully raised — launch swords!
-                    summonSwordTimer = 0.5f;  // launch first sword immediately
-                }
-            }
-            break;
-
-            // Reset everything
-        case 'R':
-            armAngle = 0.0f;
-            torsoAngle = 0.0f;
-            palmAngle = 0.0f;
-            //attack animation
-            attackOn = false;
-            attackWindingUp = false;
-            attackStabbing = false;
-            attackWindUp = 0.0f;
-            attackStab = 0.0f;
-            attackTimer = 0.0f;
-            attackPhase = 0;
-
-            idleTimer = 0.0f;
-            idleOn = true;
-            haloSpinOn = true;
-            robeColour = 0;
-            texMode = 0;
-            shadowOn = true;
-            camYaw = 30.0f;
-            camPitch = 20.0f;
-            camDist = 8.0f;
-            usePersp = true;
-            //case 5
-            summonPhase = 0;
-            summonArmAngle = 0.0f;
-            summonPalmAngle = 0.0f;
-            summonSwordCount = 0;
-            summonSwordTimer = 0.0f;
-            for(int i=0;i<4;i++){sword_active[i]=false;sword_parked[i]=false;sword_angles[i]=0;sword_radius[i]=0;}
-            summonDrawing = false;
-
-            robeColour = 0;  // reset to white/wind
-            setProjection();
-            break;
-        }
-        break;
-
-        // ---- Mouse button: start / stop drag ----
-    case WM_LBUTTONDOWN:
-        mouseDown = true;
-        lastMouseX = LOWORD(lParam);
-        lastMouseY = HIWORD(lParam);
-        SetCapture(hWnd);  // keep receiving mouse events even outside window
-        break;
-
-    case WM_LBUTTONUP:
-        mouseDown = false;
-        ReleaseCapture();
-        break;
-
-        // ---- Mouse move: orbit camera ----
-    case WM_MOUSEMOVE:
-        if (mouseDown)
-        {
-            int curX = LOWORD(lParam);
-            int curY = HIWORD(lParam);
-
-            int dx = curX - lastMouseX;
-            int dy = curY - lastMouseY;
-
-            // Horizontal drag  -> yaw   (0.4 degrees per pixel)
-            camYaw += dx * 0.4f;
-
-            // Vertical drag    -> pitch (0.3 degrees per pixel)
-            camPitch -= dy * 0.3f;
-
-            // Clamp pitch so camera never flips upside-down
-            if (camPitch > 89.0f) camPitch = 89.0f;
-            if (camPitch < -10.0f) camPitch = -10.0f;
-
-            lastMouseX = curX;
-            lastMouseY = curY;
-        }
-        break;
-
-        // ---- Mouse wheel: zoom ----
-    case WM_MOUSEWHEEL:
-    {
-        int delta = GET_WHEEL_DELTA_WPARAM(wParam); // +120 = scroll up
-        camDist -= delta * 0.005f;
-        if (camDist < 2.0f) camDist = 2.0f;  // min zoom
-        if (camDist > 20.0f) camDist = 20.0f;  // max zoom
-        setProjection(); // update ortho bounds if in ortho mode
-        break;
-    }
-
-    // ---- Window resize ----
-    case WM_SIZE:
-        winW = LOWORD(lParam);
-        winH = HIWORD(lParam);
-        if (winH == 0) winH = 1;
-        glViewport(0, 0, winW, winH);
-        setProjection();
-        break;
-    }
-
-    return DefWindowProc(hWnd, msg, wParam, lParam);
-}
-
 // ============================================================
-//  Pixel format helper (from course template)
+//  Pixel format helper (Defined OUTSIDE the procedure)
 // ============================================================
 bool initPixelFormat(HDC hdc)
 {
@@ -4792,6 +4938,203 @@ bool initPixelFormat(HDC hdc)
 
     int n = ChoosePixelFormat(hdc, &pfd);
     return SetPixelFormat(hdc, n, &pfd);
+}
+
+// ============================================================
+//  Main Window Procedure
+// ============================================================
+LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    switch (msg)
+    {
+    case WM_DESTROY:
+        PostQuitMessage(0);
+        break;
+
+        // ---- Keyboard Inputs ----
+    case WM_KEYDOWN:
+        switch (wParam)
+        {
+        case VK_ESCAPE:
+            PostQuitMessage(0);
+            break;
+
+        case 'O':
+            usePersp = false;
+            setProjection();
+            break;
+        case 'P':
+            usePersp = true;
+            setProjection();
+            break;
+
+        case VK_UP:
+            armAngle -= 5.0f;
+            if (armAngle < -90.0f) armAngle = -90.0f;
+            break;
+        case VK_DOWN:
+            armAngle += 5.0f;
+            if (armAngle > 30.0f) armAngle = 30.0f;
+            break;
+
+        case 0x31: // '1' - toggle idle
+            idleOn = !idleOn;
+            break;
+        case 0x32: // '2' - trigger attack
+            if (!attackOn && summonPhase == 0) {
+                attackOn = true;
+                attackWindingUp = true;
+                attackStabbing = false;
+                attackWindUp = 0.0f;
+                attackStab = 0.0f;
+                attackTimer = 0.0f;
+            }
+            break;
+        case 0x33: // '3' - trigger ULTIMATE
+            if (!attackOn && !ultimateAttackOn && summonPhase == 0) {
+                ultimateAttackOn = true;
+                ultimateTimer = 0.0f;
+            }
+            break;
+        case 'H':
+            haloSpinOn = !haloSpinOn;
+            break;
+        case 'C':
+            robeColour = (robeColour + 1) % 4;
+            colourChangeEffect = true;
+            colourChangeTimer = 0.0f;
+            colourChangeFlash = 1.0f;
+            break;
+        case 'T':
+            texMode = (texMode + 1) % 2;
+            break;
+        case 'X':
+            shadowOn = !shadowOn;
+            break;
+        case 'L':
+            lightOn = !lightOn;
+            setLighting();
+            break;
+
+        case 0x34: // '5' - Summon
+            if (!attackOn && !ultimateAttackOn && summonPhase == 0) {
+                summonPhase = 1;
+                summonArmAngle = 0.0f;
+                summonPalmAngle = 0.0f;
+                sum_count = 0;
+                sum_timer = 0.0f;
+                for (int i = 0; i < 4; i++) {
+                    sum_active[i] = false;
+                    sum_parked[i] = false;
+                    sum_angle[i] = 0.0f;
+                    sum_radius[i] = 0.0f;
+                }
+            }
+            else {
+                summonPhase = 0;
+                summonArmAngle = 0.0f;
+                summonPalmAngle = 0.0f;
+                sum_count = 0;
+                for (int i = 0; i < 4; i++) {
+                    sum_active[i] = false;
+                    sum_parked[i] = false;
+                    sum_selfAngle[i] = 0.0f;
+                }
+            }
+            break;
+
+       /* case 'U':
+            if (summonPhase == 1) {
+                summonArmAngle += 1.0f;
+                if (summonArmAngle >= 90.0f) {
+                    summonArmAngle = 90.0f;
+                    summonPhase = 2;
+                }
+            }
+            break;
+
+        case 'I':
+            if (summonPhase == 2) {
+                summonPalmAngle += 1.0f;
+                if (summonPalmAngle >= 90.0f) {
+                    summonPalmAngle = 90.0f;
+                    summonPhase = 3;
+                    sum_timer = 0.6f;
+                }
+            }
+            break;*/
+
+        case 'R': // Reset
+            armAngle = 0.0f;
+            torsoAngle = 0.0f;
+            palmAngle = 0.0f;
+            attackOn = false;
+            idleOn = true;
+            shadowOn = true;
+            camYaw = 30.0f;
+            camPitch = 20.0f;
+            camDist = 8.0f;
+            usePersp = true;
+            setProjection();
+            break;
+        } // End WM_KEYDOWN switch
+        break;
+
+        // ---- Mouse Inputs ----
+    case WM_LBUTTONDOWN:
+        mouseDown = true;
+        lastMouseX = LOWORD(lParam);
+        lastMouseY = HIWORD(lParam);
+        SetCapture(hWnd);
+        break;
+
+    case WM_LBUTTONUP:
+        mouseDown = false;
+        ReleaseCapture();
+        break;
+
+    case WM_MOUSEMOVE:
+        if (mouseDown) {
+            int curX = LOWORD(lParam);
+            int curY = HIWORD(lParam);
+            int dx = curX - lastMouseX;
+            int dy = curY - lastMouseY;
+
+            camYaw += dx * 0.4f;
+            camPitch -= dy * 0.3f;
+
+            if (camPitch > 89.0f) camPitch = 89.0f;
+            if (camPitch < -10.0f) camPitch = -10.0f;
+
+            lastMouseX = curX;
+            lastMouseY = curY;
+        }
+        break;
+
+    case WM_MOUSEWHEEL:
+    {
+        int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+        camDist -= delta * 0.005f;
+        if (camDist < 2.0f) camDist = 2.0f;
+        if (camDist > 20.0f) camDist = 20.0f;
+        setProjection();
+    }
+    break;
+
+    // ---- Window Controls ----
+    case WM_SIZE:
+        winW = LOWORD(lParam);
+        winH = HIWORD(lParam);
+        if (winH == 0) winH = 1;
+        glViewport(0, 0, winW, winH);
+        setProjection();
+        break;
+
+    default:
+        return DefWindowProc(hWnd, msg, wParam, lParam);
+    } // End main message switch
+
+    return 0;
 }
 
 // ============================================================
