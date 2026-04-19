@@ -104,6 +104,26 @@ GLuint texScale = 0;
 GLuint texJewelry = 0;
 GLuint texSkin = 0;
 GLuint texGauntlet = 0;
+
+GLuint texPants = 0;
+GLuint texBoot = 0;
+
+GLuint texWhiteSword = 0;
+GLuint texWhiteHandle = 0;
+
+GLuint texRedSword = 0;
+GLuint texRedHandle = 0;
+GLuint texGoldSword = 0;
+
+GLuint texBlueSword = 0;
+GLuint texBlueHandle = 0;
+GLuint texLightBlueSword = 0;
+GLuint texSeaSword = 0;
+
+GLuint texGreenSword = 0;
+GLuint texGreenHandle = 0;
+GLuint texDarkGreenSword = 0;
+GLuint texSilverSword = 0;
 int    texMode = 0;   // 0=textured  1=colour only  (T key cycles)
 
 GLuint loadBMP(const char* filename)
@@ -336,39 +356,87 @@ void drawBox(float w, float h, float d)
 
 // Helper: draw a 3D tapered prism (blade shape) - base at y=0, tip at y=length
 //   baseW/baseD = width/depth at base, tipW/tipD = width/depth at tip
+//void drawBladePrism(float baseW, float baseD, float tipW, float tipD, float length)
+//{
+//    float bx = baseW * 0.5f, bz = baseD * 0.5f;
+//    float tx = tipW * 0.5f, tz = tipD * 0.5f;
+//    glBegin(GL_QUADS);
+//    // Front face
+//    glNormal3f(0, 0, 1);
+//    glVertex3f(-bx, 0, bz); glVertex3f(bx, 0, bz);
+//    glVertex3f(tx, length, tz); glVertex3f(-tx, length, tz);
+//    // Back face
+//    glNormal3f(0, 0, -1);
+//    glVertex3f(bx, 0, -bz); glVertex3f(-bx, 0, -bz);
+//    glVertex3f(-tx, length, -tz); glVertex3f(tx, length, -tz);
+//    // Left face
+//    glNormal3f(-1, 0, 0);
+//    glVertex3f(-bx, 0, -bz); glVertex3f(-bx, 0, bz);
+//    glVertex3f(-tx, length, tz); glVertex3f(-tx, length, -tz);
+//    // Right face
+//    glNormal3f(1, 0, 0);
+//    glVertex3f(bx, 0, bz); glVertex3f(bx, 0, -bz);
+//    glVertex3f(tx, length, -tz); glVertex3f(tx, length, tz);
+//    glEnd();
+//    // Base cap
+//    glBegin(GL_QUADS);
+//    glNormal3f(0, -1, 0);
+//    glVertex3f(-bx, 0, bz); glVertex3f(-bx, 0, -bz);
+//    glVertex3f(bx, 0, -bz); glVertex3f(bx, 0, bz);
+//    glEnd();
+//    // Tip cap
+//    glBegin(GL_QUADS);
+//    glNormal3f(0, 1, 0);
+//    glVertex3f(-tx, length, tz); glVertex3f(tx, length, tz);
+//    glVertex3f(tx, length, -tz); glVertex3f(-tx, length, -tz);
+//    glEnd();
+//}
 void drawBladePrism(float baseW, float baseD, float tipW, float tipD, float length)
 {
     float bx = baseW * 0.5f, bz = baseD * 0.5f;
     float tx = tipW * 0.5f, tz = tipD * 0.5f;
+
     glBegin(GL_QUADS);
-    // Front face
+    // Front face  (texture maps U=0->1 across width, V=0->1 up length)
     glNormal3f(0, 0, 1);
-    glVertex3f(-bx, 0, bz); glVertex3f(bx, 0, bz);
-    glVertex3f(tx, length, tz); glVertex3f(-tx, length, tz);
+    glTexCoord2f(0.0f, 0.0f); glVertex3f(-bx, 0, bz);
+    glTexCoord2f(1.0f, 0.0f); glVertex3f(bx, 0, bz);
+    glTexCoord2f(1.0f, 1.0f); glVertex3f(tx, length, tz);
+    glTexCoord2f(0.0f, 1.0f); glVertex3f(-tx, length, tz);
     // Back face
     glNormal3f(0, 0, -1);
-    glVertex3f(bx, 0, -bz); glVertex3f(-bx, 0, -bz);
-    glVertex3f(-tx, length, -tz); glVertex3f(tx, length, -tz);
+    glTexCoord2f(0.0f, 0.0f); glVertex3f(bx, 0, -bz);
+    glTexCoord2f(1.0f, 0.0f); glVertex3f(-bx, 0, -bz);
+    glTexCoord2f(1.0f, 1.0f); glVertex3f(-tx, length, -tz);
+    glTexCoord2f(0.0f, 1.0f); glVertex3f(tx, length, -tz);
     // Left face
     glNormal3f(-1, 0, 0);
-    glVertex3f(-bx, 0, -bz); glVertex3f(-bx, 0, bz);
-    glVertex3f(-tx, length, tz); glVertex3f(-tx, length, -tz);
+    glTexCoord2f(0.0f, 0.0f); glVertex3f(-bx, 0, -bz);
+    glTexCoord2f(1.0f, 0.0f); glVertex3f(-bx, 0, bz);
+    glTexCoord2f(1.0f, 1.0f); glVertex3f(-tx, length, tz);
+    glTexCoord2f(0.0f, 1.0f); glVertex3f(-tx, length, -tz);
     // Right face
     glNormal3f(1, 0, 0);
-    glVertex3f(bx, 0, bz); glVertex3f(bx, 0, -bz);
-    glVertex3f(tx, length, -tz); glVertex3f(tx, length, tz);
+    glTexCoord2f(0.0f, 0.0f); glVertex3f(bx, 0, bz);
+    glTexCoord2f(1.0f, 0.0f); glVertex3f(bx, 0, -bz);
+    glTexCoord2f(1.0f, 1.0f); glVertex3f(tx, length, -tz);
+    glTexCoord2f(0.0f, 1.0f); glVertex3f(tx, length, tz);
     glEnd();
     // Base cap
     glBegin(GL_QUADS);
     glNormal3f(0, -1, 0);
-    glVertex3f(-bx, 0, bz); glVertex3f(-bx, 0, -bz);
-    glVertex3f(bx, 0, -bz); glVertex3f(bx, 0, bz);
+    glTexCoord2f(0, 0); glVertex3f(-bx, 0, bz);
+    glTexCoord2f(1, 0); glVertex3f(-bx, 0, -bz);
+    glTexCoord2f(1, 1); glVertex3f(bx, 0, -bz);
+    glTexCoord2f(0, 1); glVertex3f(bx, 0, bz);
     glEnd();
     // Tip cap
     glBegin(GL_QUADS);
     glNormal3f(0, 1, 0);
-    glVertex3f(-tx, length, tz); glVertex3f(tx, length, tz);
-    glVertex3f(tx, length, -tz); glVertex3f(-tx, length, -tz);
+    glTexCoord2f(0, 0); glVertex3f(-tx, length, tz);
+    glTexCoord2f(1, 0); glVertex3f(tx, length, tz);
+    glTexCoord2f(1, 1); glVertex3f(tx, length, -tz);
+    glTexCoord2f(0, 1); glVertex3f(-tx, length, -tz);
     glEnd();
 }
 
@@ -483,7 +551,7 @@ void applySwordTransform(float bobAngle, float side)
 }
 
 // ============================================================
-//  FIRE SWORD (Red) - Long thin blade, flame guard, tip DOWN
+//  FIRE SWORD - texture on blade + handle only
 // ============================================================
 void drawFireSword(float bobAngle, float side)
 {
@@ -491,906 +559,1189 @@ void drawFireSword(float bobAngle, float side)
     applySwordTransform(bobAngle, side);
 
     // =====================================================
-    // BLADE: deep red tapered prism
+    // BLADE: textured deep red
     // =====================================================
-    glColor3f(0.80f, 0.08f, 0.02f);
+    bool useBladeTex = (texMode == 0 && texRedSword != 0);
     glPushMatrix();
     glTranslatef(0.0f, 0.05f, 0.0f);
+    if (useBladeTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texRedSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.80f, 0.08f, 0.02f);
+    }
     drawBladePrism(0.06f, 0.025f, 0.002f, 0.002f, 1.40f);
+    if (useBladeTex) glDisable(GL_TEXTURE_2D);
     glPopMatrix();
 
-    // Blade center ridge - bright orange glow line
+    // =====================================================
+    // RED OVAL GLOW AROUND BLADE
+    // A stretched ellipsoid sitting along the blade length
+    // =====================================================
+// Fire glow — animated like a living flame
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    glDepthMask(GL_FALSE);
+
+    int   numLayers = 100;
+    float baseY = -0.1f;
+    float baseScaleX = 0.05f;
+    float baseScaleY = 0.3f;
+
+    for (int i = 0; i < numLayers; i++)
+    {
+        float t = (float)i / (numLayers - 1);
+
+        // Phase offset for layers
+        float layerPhase = t * 2.5f;
+
+        // 1. Moderate pulse — Increased from 0.6f to 1.1f
+        float breathe = sinf(idleTimer * 1.1f + layerPhase) * 0.11f;
+
+        // 2. Faster flicker — Increased from 2.2f/3.5f to 4.2f/6.0f
+        // This gives back that "fire" energy without being too jittery
+        float flicker = sinf(idleTimer * 4.2f + layerPhase * 1.8f) * 0.05f
+            + sinf(idleTimer * 6.0f + layerPhase * 0.7f) * 0.025f;
+
+        // 3. Upward drift — Increased from 0.8f to 1.4f
+        float drift = sinf(idleTimer * 1.4f + layerPhase * 1.2f) * 0.035f * t;
+
+        // 4. Side sway — Increased from 0.4f to 0.9f
+        float sway = sinf(idleTimer * 0.9f + layerPhase * 0.5f) * 0.010f * t;
+
+        // Apply animation to scale
+        float sX = (baseScaleX + t * 0.15f) * (1.0f + breathe * 0.4f + flicker * 0.2f);
+        float sY = (baseScaleY + t * 0.3f) * 2.0f * (1.0f + breathe * 0.9f + flicker * 0.4f);
+        float sZ = 0.05f;
+
+        // Alpha intensity
+        float alpha = 0.10f * (1.0f - t) * (0.80f + breathe * 0.4f + flicker * 0.6f);
+        if (alpha < 0.0f) alpha = 0.0f;
+
+
+        glPushMatrix();
+        glTranslatef(sway, baseY + 0.65f + drift, 0.0f);
+        glScalef(sX * 1.5f, sY, sZ);
+        glColor4f(1.0, 0, 0, alpha / 3.0f);
+        gluSphere(quad, 1.0f, 16, 16);
+        glPopMatrix();
+    }
+
+    glDepthMask(GL_TRUE);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDisable(GL_BLEND);
+
+    
+
+    // =====================================================
+    // Blade center ridge glow
+    // =====================================================
     glColor3f(1.00f, 0.50f, 0.08f);
-    glPushMatrix();
-    glTranslatef(0.0f, 0.05f, 0.0f);
-    drawBladePrism(0.008f, 0.030f, 0.001f, 0.030f, 1.40f);
-    glPopMatrix();
+    glPushMatrix(); glTranslatef(0, 0.05f, 0);
+    drawBladePrism(0.008f, 0.030f, 0.001f, 0.030f, 1.40f); glPopMatrix();
 
     // =====================================================
-    // FIRE SYSTEM: Layered organic flame tongues
-    // Each flame = 3 layers: outer red shell, mid orange, inner yellow core
-    // Arranged in alternating clusters up the blade
+    // FIRE TONGUES + glow per tongue
     // =====================================================
-
-    // Flame cluster data: {y_pos, side, lean_angle, width, height}
     struct FlameData { float y, side, lean, w, h; };
     FlameData flames[] = {
-        // bottom cluster - large base flames
-        { 0.10f,  1.0f,  -38.0f, 0.072f, 0.200f },
-        { 0.13f, -1.0f,  -35.0f, 0.068f, 0.185f },
-        { 0.22f,  1.0f,  -42.0f, 0.065f, 0.175f },
-        // mid cluster
-        { 0.30f, -1.0f,  -36.0f, 0.060f, 0.160f },
-        { 0.38f,  1.0f,  -44.0f, 0.058f, 0.155f },
-        { 0.46f, -1.0f,  -38.0f, 0.055f, 0.145f },
-        // upper cluster - flames shrink toward tip
-        { 0.55f,  1.0f,  -40.0f, 0.050f, 0.130f },
-        { 0.62f, -1.0f,  -36.0f, 0.046f, 0.120f },
-        { 0.70f,  1.0f,  -42.0f, 0.040f, 0.105f },
-        // tip cluster - small wispy flames
-        { 0.78f, -1.0f,  -35.0f, 0.034f, 0.090f },
-        { 0.86f,  1.0f,  -40.0f, 0.028f, 0.075f },
-        { 0.93f, -1.0f,  -38.0f, 0.022f, 0.058f },
+        { 0.10f,  1.0f, -38.0f, 0.072f, 0.200f },
+        { 0.13f, -1.0f, -35.0f, 0.068f, 0.185f },
+        { 0.22f,  1.0f, -42.0f, 0.065f, 0.175f },
+        { 0.30f, -1.0f, -36.0f, 0.060f, 0.160f },
+        { 0.38f,  1.0f, -44.0f, 0.058f, 0.155f },
+        { 0.46f, -1.0f, -38.0f, 0.055f, 0.145f },
+        { 0.55f,  1.0f, -40.0f, 0.050f, 0.130f },
+        { 0.62f, -1.0f, -36.0f, 0.046f, 0.120f },
+        { 0.70f,  1.0f, -42.0f, 0.040f, 0.105f },
+        { 0.78f, -1.0f, -35.0f, 0.034f, 0.090f },
+        { 0.86f,  1.0f, -40.0f, 0.028f, 0.075f },
+        { 0.93f, -1.0f, -38.0f, 0.022f, 0.058f },
     };
     int numFlames = sizeof(flames) / sizeof(flames[0]);
 
     for (int f = 0; f < numFlames; f++)
     {
         float fy = flames[f].y;
-        float side = flames[f].side;
-        float lean = flames[f].lean * side;
+        float fs = flames[f].side;
+        float lean = flames[f].lean * fs;
         float w = flames[f].w;
         float h = flames[f].h;
 
-        // === LAYER 1: Outer shell — dark red base ===
+        // Solid flame layers
         glColor3f(0.85f, 0.12f, 0.02f);
-        glPushMatrix();
-        glTranslatef(side * w * 0.85f, fy, 0.0f);
-        glRotatef(lean, 0.0f, 0.0f, 1.0f);
-        drawBladePrism(w, 0.022f, 0.001f, 0.012f, h);
-        glPopMatrix();
+        glPushMatrix(); glTranslatef(fs * w * 0.85f, fy, 0); glRotatef(lean, 0, 0, 1);
+        drawBladePrism(w, 0.022f, 0.001f, 0.012f, h); glPopMatrix();
 
-        // === LAYER 2: Mid flame — bright orange ===
         glColor3f(1.00f, 0.38f, 0.05f);
-        glPushMatrix();
-        glTranslatef(side * w * 0.65f, fy + h * 0.06f, 0.0f);
-        glRotatef(lean * 0.85f, 0.0f, 0.0f, 1.0f);
-        drawBladePrism(w * 0.68f, 0.020f, 0.001f, 0.010f, h * 0.80f);
-        glPopMatrix();
+        glPushMatrix(); glTranslatef(fs * w * 0.65f, fy + h * 0.06f, 0); glRotatef(lean * 0.85f, 0, 0, 1);
+        drawBladePrism(w * 0.68f, 0.020f, 0.001f, 0.010f, h * 0.80f); glPopMatrix();
 
-        // === LAYER 3: Inner core — hot yellow-white ===
         glColor3f(1.00f, 0.82f, 0.28f);
-        glPushMatrix();
-        glTranslatef(side * w * 0.45f, fy + h * 0.12f, 0.0f);
-        glRotatef(lean * 0.70f, 0.0f, 0.0f, 1.0f);
-        drawBladePrism(w * 0.36f, 0.014f, 0.001f, 0.007f, h * 0.58f);
-        glPopMatrix();
+        glPushMatrix(); glTranslatef(fs * w * 0.45f, fy + h * 0.12f, 0); glRotatef(lean * 0.70f, 0, 0, 1);
+        drawBladePrism(w * 0.36f, 0.014f, 0.001f, 0.007f, h * 0.58f); glPopMatrix();
 
-        // === LAYER 4: Tip whisp — near-white hot point ===
         glColor3f(1.00f, 0.96f, 0.70f);
-        glPushMatrix();
-        glTranslatef(side * w * 0.30f, fy + h * 0.20f, 0.0f);
-        glRotatef(lean * 0.55f, 0.0f, 0.0f, 1.0f);
-        drawBladePrism(w * 0.18f, 0.007f, 0.001f, 0.004f, h * 0.36f);
-        glPopMatrix();
+        glPushMatrix(); glTranslatef(fs * w * 0.30f, fy + h * 0.20f, 0); glRotatef(lean * 0.55f, 0, 0, 1);
+        drawBladePrism(w * 0.18f, 0.007f, 0.001f, 0.004f, h * 0.36f); glPopMatrix();
 
-        // === BACK FLAME: smaller tongue on opposite side for volume ===
         glColor3f(0.90f, 0.22f, 0.04f);
-        glPushMatrix();
-        glTranslatef(-side * w * 0.30f, fy + h * 0.05f, 0.0f);
-        glRotatef(-lean * 0.45f, 0.0f, 0.0f, 1.0f);
-        drawBladePrism(w * 0.30f, 0.014f, 0.001f, 0.008f, h * 0.48f);
-        glPopMatrix();
+        glPushMatrix(); glTranslatef(-fs * w * 0.30f, fy + h * 0.05f, 0); glRotatef(-lean * 0.45f, 0, 0, 1);
+        drawBladePrism(w * 0.30f, 0.014f, 0.001f, 0.008f, h * 0.48f); glPopMatrix();
+
+        // Flame glow halo
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+        glDepthMask(GL_FALSE);
+        glColor4f(1.00f, 0.42f, 0.04f, 0.64f);
+        glPushMatrix(); glTranslatef(fs * w * 0.85f, fy - h * 0.05f, 0); glRotatef(lean, 0, 0, 1);
+        drawBladePrism(w * 1.60f, 0.038f, 0.002f, 0.018f, h * 1.20f); glPopMatrix();
+        glColor4f(1.00f, 0.18f, 0.02f, 0.32f);
+        glPushMatrix(); glTranslatef(fs * w * 0.85f, fy - h * 0.08f, 0); glRotatef(lean, 0, 0, 1);
+        drawBladePrism(w * 2.20f, 0.055f, 0.002f, 0.025f, h * 1.40f); glPopMatrix();
+        glColor4f(1.00f, 0.90f, 0.60f, 0.40f);
+        glPushMatrix(); glTranslatef(fs * w * 0.35f, fy + h * 0.15f, 0); glRotatef(lean * 0.6f, 0, 0, 1);
+        drawBladePrism(w * 0.50f, 0.020f, 0.001f, 0.008f, h * 0.55f); glPopMatrix();
+        glDepthMask(GL_TRUE);
+        glDisable(GL_BLEND);
     }
 
-    // === BLADE BASE FIRE BLOOM: wide fire burst at guard junction ===
-    // Large base flame wrapping where blade meets guard
+    // Base bloom
     glColor3f(0.88f, 0.15f, 0.02f);
-    glPushMatrix(); glTranslatef(0.06f, 0.05f, 0.0f); glRotatef(-20.0f, 0, 0, 1);
+    glPushMatrix(); glTranslatef(0.06f, 0.05f, 0); glRotatef(-20, 0, 0, 1);
     drawBladePrism(0.08f, 0.028f, 0.001f, 0.014f, 0.22f); glPopMatrix();
-    glColor3f(0.88f, 0.15f, 0.02f);
-    glPushMatrix(); glTranslatef(-0.06f, 0.05f, 0.0f); glRotatef(20.0f, 0, 0, 1);
+    glPushMatrix(); glTranslatef(-0.06f, 0.05f, 0); glRotatef(20, 0, 0, 1);
     drawBladePrism(0.08f, 0.028f, 0.001f, 0.014f, 0.22f); glPopMatrix();
-    // orange mid
     glColor3f(1.00f, 0.45f, 0.06f);
-    glPushMatrix(); glTranslatef(0.04f, 0.08f, 0.0f); glRotatef(-16.0f, 0, 0, 1);
+    glPushMatrix(); glTranslatef(0.04f, 0.08f, 0); glRotatef(-16, 0, 0, 1);
     drawBladePrism(0.050f, 0.018f, 0.001f, 0.009f, 0.16f); glPopMatrix();
-    glColor3f(1.00f, 0.45f, 0.06f);
-    glPushMatrix(); glTranslatef(-0.04f, 0.08f, 0.0f); glRotatef(16.0f, 0, 0, 1);
+    glPushMatrix(); glTranslatef(-0.04f, 0.08f, 0); glRotatef(16, 0, 0, 1);
     drawBladePrism(0.050f, 0.018f, 0.001f, 0.009f, 0.16f); glPopMatrix();
-    // yellow core bloom
     glColor3f(1.00f, 0.85f, 0.30f);
-    glPushMatrix(); glTranslatef(0.0f, 0.10f, 0.0f);
+    glPushMatrix(); glTranslatef(0, 0.10f, 0);
     drawBladePrism(0.022f, 0.012f, 0.001f, 0.006f, 0.10f); glPopMatrix();
 
+    // Base bloom glow
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    glDepthMask(GL_FALSE);
+    glColor4f(1.00f, 0.40f, 0.05f, 0.8f);
+    glPushMatrix(); glTranslatef(0, 0.0f, 0);
+    drawBladePrism(0.28f, 0.08f, 0.002f, 0.008f, 0.30f); glPopMatrix();
+    glColor4f(1.00f, 0.20f, 0.02f, 0.8f);
+    glPushMatrix(); glTranslatef(0, -0.02f, 0);
+    drawBladePrism(0.38f, 0.10f, 0.002f, 0.010f, 0.38f); glPopMatrix();
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+
     // =====================================================
-    // GUARD: Ornate curved scroll guard
+    // GUARD: gold texture on entire guard area
+    // (collar + scroll wings + knobs)
     // =====================================================
+    bool useGoldTex = (texMode == 0 && texGoldSword != 0);
+    if (useGoldTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texGoldSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.75f, 0.52f, 0.08f);
+    }
+
     // Central collar
-    glColor3f(0.75f, 0.52f, 0.08f);
-    glPushMatrix();
-    glTranslatef(0.0f, 0.0f, 0.0f);
-    glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+    glPushMatrix(); glRotatef(-90, 1, 0, 0);
     gluCylinder(quad, 0.055f, 0.048f, 0.07f, 12, 2);
     gluDisk(quad, 0, 0.055f, 12, 1);
     glTranslatef(0, 0, 0.07f); gluDisk(quad, 0, 0.048f, 12, 1);
     glPopMatrix();
 
     // Left scroll wing
-    glColor3f(0.85f, 0.62f, 0.10f);
+    if (!useGoldTex) glColor3f(0.85f, 0.62f, 0.10f);
     for (int s = 0; s < 5; s++) {
-        float t = s / 4.0f;
-        float ang = -10.0f + t * 70.0f;
-        float rx = -0.10f - t * 0.18f;
-        float ry = 0.02f + t * 0.14f;
-        float sz = 0.048f * (1.0f - t * 0.4f);
-        glPushMatrix();
-        glTranslatef(rx, ry, 0.0f);
-        glRotatef(ang, 0.0f, 0.0f, 1.0f);
-        drawBox(sz * 1.6f, sz, sz);
-        glPopMatrix();
+        float t = s / 4.0f; float ang = -10 + t * 70;
+        float rx = -0.10f - t * 0.18f; float ry = 0.02f + t * 0.14f;
+        float sz = 0.048f * (1 - t * 0.4f);
+        glPushMatrix(); glTranslatef(rx, ry, 0); glRotatef(ang, 0, 0, 1);
+        drawBox(sz * 1.6f, sz, sz); glPopMatrix();
     }
     // Right scroll wing
     for (int s = 0; s < 5; s++) {
-        float t = s / 4.0f;
-        float ang = 10.0f - t * 70.0f;
-        float rx = 0.10f + t * 0.18f;
-        float ry = 0.02f + t * 0.14f;
-        float sz = 0.048f * (1.0f - t * 0.4f);
-        glPushMatrix();
-        glTranslatef(rx, ry, 0.0f);
-        glRotatef(ang, 0.0f, 0.0f, 1.0f);
-        drawBox(sz * 1.6f, sz, sz);
-        glPopMatrix();
+        float t = s / 4.0f; float ang = 10 - t * 70;
+        float rx = 0.10f + t * 0.18f; float ry = 0.02f + t * 0.14f;
+        float sz = 0.048f * (1 - t * 0.4f);
+        glPushMatrix(); glTranslatef(rx, ry, 0); glRotatef(ang, 0, 0, 1);
+        drawBox(sz * 1.6f, sz, sz); glPopMatrix();
     }
 
-    // Scroll tip knobs
-    glColor3f(0.96f, 0.78f, 0.22f);
-    glPushMatrix(); glTranslatef(-0.30f, 0.16f, 0.0f); gluSphere(quad, 0.032f, 8, 8); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.30f, 0.16f, 0.0f); gluSphere(quad, 0.032f, 8, 8); glPopMatrix();
+    if (useGoldTex) glDisable(GL_TEXTURE_2D);
 
-    // Guard center gem
+    // Scroll tip knobs (gold texture too)
+    if (useGoldTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texGoldSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.96f, 0.78f, 0.22f);
+    }
+    glPushMatrix(); glTranslatef(-0.30f, 0.16f, 0); gluSphere(quad, 0.032f, 8, 8); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.30f, 0.16f, 0); gluSphere(quad, 0.032f, 8, 8); glPopMatrix();
+    if (useGoldTex) glDisable(GL_TEXTURE_2D);
+
+    // Center gem (no texture - keep red gem)
     glColor3f(1.00f, 0.12f, 0.04f);
     gluSphere(quad, 0.050f, 10, 10);
 
     // =====================================================
-    // HANDLE
+    // HANDLE: textured
     // =====================================================
-    glColor3f(0.32f, 0.12f, 0.03f);
-    glPushMatrix();
-    glTranslatef(0.0f, -0.32f, 0.0f);
-    glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-    gluCylinder(quad, 0.036f, 0.028f, 0.32f, 10, 4);
-    glPopMatrix();
+    bool useHandleTex = (texMode == 0 && texRedHandle != 0);
+    if (useHandleTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texRedHandle);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.32f, 0.12f, 0.03f);
+    }
+    glPushMatrix(); glTranslatef(0, -0.32f, 0); glRotatef(-90, 1, 0, 0);
+    gluCylinder(quad, 0.036f, 0.028f, 0.32f, 10, 4); glPopMatrix();
+    if (useHandleTex) glDisable(GL_TEXTURE_2D);
 
     glColor3f(0.22f, 0.08f, 0.02f);
-    glPushMatrix(); glTranslatef(0.0f, -0.01f, 0.0f); glRotatef(90, 1, 0, 0); gluDisk(quad, 0, 0.036f, 10, 1); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.0f, -0.32f, 0.0f); glRotatef(-90, 1, 0, 0); gluDisk(quad, 0, 0.028f, 10, 1); glPopMatrix();
+    glPushMatrix(); glTranslatef(0, -0.01f, 0); glRotatef(90, 1, 0, 0);
+    gluDisk(quad, 0, 0.036f, 10, 1); glPopMatrix();
+    glPushMatrix(); glTranslatef(0, -0.32f, 0); glRotatef(-90, 1, 0, 0);
+    gluDisk(quad, 0, 0.028f, 10, 1); glPopMatrix();
 
-    glColor3f(0.88f, 0.66f, 0.12f);
+    // Gold grip bands - gold texture
+    if (useGoldTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texGoldSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.88f, 0.66f, 0.12f);
+    }
     for (int b = 0; b < 4; b++) {
-        glPushMatrix();
-        glTranslatef(0.0f, -0.07f - b * 0.07f, 0.0f);
-        glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+        glPushMatrix(); glTranslatef(0, -0.07f - b * 0.07f, 0); glRotatef(-90, 1, 0, 0);
         gluCylinder(quad, 0.042f, 0.042f, 0.014f, 10, 1);
         gluDisk(quad, 0, 0.042f, 10, 1);
         glTranslatef(0, 0, 0.014f); gluDisk(quad, 0, 0.042f, 10, 1);
         glPopMatrix();
     }
+    if (useGoldTex) glDisable(GL_TEXTURE_2D);
 
     // =====================================================
-    // POMMEL
+    // POMMEL - gold texture on sphere, red on spike
     // =====================================================
-    glColor3f(0.85f, 0.62f, 0.10f);
-    glPushMatrix();
-    glTranslatef(0.0f, -0.3f, 0.0f);
-    glScalef(1.0f, 0.55f, 1.0f);
-    gluSphere(quad, 0.052f, 12, 10);
-    glPopMatrix();
+    if (useGoldTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texGoldSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.85f, 0.62f, 0.10f);
+    }
+    glPushMatrix(); glTranslatef(0, -0.3f, 0); glScalef(1, 0.55f, 1);
+    gluSphere(quad, 0.052f, 12, 10); glPopMatrix();
+    if (useGoldTex) glDisable(GL_TEXTURE_2D);
 
-    // Pommel flame spike - outer
     glColor3f(1.0f, 0.30f, 0.04f);
-    glPushMatrix();
-    glTranslatef(0.0f, -0.31f, 0.0f);
-    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-    gluCylinder(quad, 0.018f, 0.001f, 0.18f, 8, 2);
-    glPopMatrix();
-    // inner bright
+    glPushMatrix(); glTranslatef(0, -0.31f, 0); glRotatef(90, 1, 0, 0);
+    gluCylinder(quad, 0.018f, 0.001f, 0.18f, 8, 2); glPopMatrix();
     glColor3f(1.0f, 0.80f, 0.25f);
-    glPushMatrix();
-    glTranslatef(0.0f, -0.31f, 0.0f);
-    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-    gluCylinder(quad, 0.007f, 0.001f, 0.12f, 6, 1);
-    glPopMatrix();
+    glPushMatrix(); glTranslatef(0, -0.31f, 0); glRotatef(90, 1, 0, 0);
+    gluCylinder(quad, 0.007f, 0.001f, 0.12f, 6, 1); glPopMatrix();
 
     glPopMatrix();
 }
 
 // ============================================================
-//  NATURE SWORD (Green)
+//  NATURE SWORD 
 // ============================================================
 void drawNatureSword(float bobAngle, float side)
 {
     glPushMatrix();
     applySwordTransform(bobAngle, side);
 
-    // =========================================================
-    //  BLADE: Straight parallel for first 75%, then taper
-    // =========================================================
-    glColor3f(0.10f, 0.72f, 0.35f);
-    glPushMatrix();
-    glTranslatef(0.0f, 0.05f, 0.0f);
+    // Texture flags
+    bool useBladeTex = (texMode == 0 && texGreenSword != 0);
+    bool useDarkGreenTex = (texMode == 0 && texDarkGreenSword != 0);
+    bool useSilverTex = (texMode == 0 && texSilverSword != 0);
+    bool useHandleTex = (texMode == 0 && texGreenHandle != 0);
+
+    // =====================================================
+    // BLADE: green texture
+    // =====================================================
+    glPushMatrix(); glTranslatef(0, 0.05f, 0);
+    if (useBladeTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texGreenSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else { glColor3f(0.10f, 0.72f, 0.35f); }
     drawBladePrism(0.11f, 0.030f, 0.11f, 0.030f, 1.05f);
     glPopMatrix();
 
-    glColor3f(0.10f, 0.72f, 0.35f);
-    glPushMatrix();
-    glTranslatef(0.0f, 1.10f, 0.0f);
+    glPushMatrix(); glTranslatef(0, 1.10f, 0);
+    if (!useBladeTex) glColor3f(0.10f, 0.72f, 0.35f);
     drawBladePrism(0.11f, 0.030f, 0.002f, 0.002f, 0.35f);
     glPopMatrix();
+    if (useBladeTex) glDisable(GL_TEXTURE_2D);
 
-    // Inner lighter green - straight
-    glColor3f(0.30f, 0.90f, 0.55f);
-    glPushMatrix();
-    glTranslatef(0.0f, 0.05f, 0.002f);
-    drawBladePrism(0.055f, 0.010f, 0.055f, 0.010f, 1.05f);
-    glPopMatrix();
-    // Inner lighter green - taper
-    glPushMatrix();
-    glTranslatef(0.0f, 1.10f, 0.002f);
-    drawBladePrism(0.055f, 0.010f, 0.001f, 0.001f, 0.35f);
-    glPopMatrix();
+    // =====================================================
+// OVAL GLOW AROUND BLADE
+// A stretched ellipsoid sitting along the blade length
+// =====================================================
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    glDepthMask(GL_FALSE);             // Prevents layers from clipping each other
 
-    // Dark spine - straight
-    glColor3f(0.04f, 0.35f, 0.14f);
-    glPushMatrix();
-    glTranslatef(0.0f, 0.05f, 0.0f);
-    drawBladePrism(0.008f, 0.032f, 0.008f, 0.032f, 1.05f);
-    glPopMatrix();
-    // Dark spine - taper
-    glPushMatrix();
-    glTranslatef(0.0f, 1.10f, 0.0f);
-    drawBladePrism(0.008f, 0.032f, 0.001f, 0.002f, 0.35f);
-    glPopMatrix();
+    int numLayers = 100;
+    float baseY = -0.1f;
+    float baseScaleX = 0.05f;
+    float baseScaleY = 0.3f;
 
-    
-
-    // =========================================================
-    //  GREEN DIAMOND: straddles the ring hole
-    //  Centered at z=0, so it sticks out front (+z) and back (-z)
-    //  y=0.14 to y=0.26 (above guard area)
-    // =========================================================
-    glPushMatrix();
-        glColor3f(0.1f, 0.5f, 0.15f);
-        glTranslatef(0.0f, 0.04f, 0.0f);
-        glScalef(1.2,1.2,1.2);
-        // Bottom cone (tip down)
-        glPushMatrix();
-        glTranslatef(0.0f, 0.18f, 0.0f);
-        glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-        gluCylinder(quad, 0.0f, 0.045f, 0.08f, 12, 2);
-        glPopMatrix();
-        // Top cone (tip up)
-        glPushMatrix();
-        glTranslatef(0.0f, 0.02f, 0.0f);
-        glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-        gluCylinder(quad, 0.0f, 0.045f, 0.08f, 12, 2);
-        glPopMatrix();
-        // Equator band
-        glPushMatrix();
-        glTranslatef(0.0f, 0.1f, 0.0f);
-        glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-        gluCylinder(quad, 0.047f, 0.047f, 0.008f, 12, 1);
-        gluDisk(quad, 0, 0.047f, 12, 1);
-        glTranslatef(0, 0, 0.008f); 
-        gluDisk(quad, 0, 0.047f, 12, 1);
-        glPopMatrix();
-    glPopMatrix();
-
-    // =========================================================
-    //  RING
-    // =========================================================
-    glPushMatrix();
-    glRotatef(180.0f, 1.0f, 0.0f, 0.0f);
-    glScalef(0.8f, 0.55f, 1.0f);
-    glTranslatef(0.0f, -0.15f, 0.0f);
-
-    float ringR = 0.12f;
-    float tubeR = 0.020f;
-    int   ringSegs = 20;
-
-    glColor3f(0.78f, 0.80f, 0.84f);
-    for (int i = 0; i < ringSegs; i++)
+    for (int i = 0; i < numLayers; i++)
     {
-        float a0 = (float)i / ringSegs * 2.0f * PI;
-        float a1 = (float)(i + 1) / ringSegs * 2.0f * PI;
+        float t = (float)i / (numLayers - 1);
+
+        // Phase offset for layers
+        float layerPhase = t * 2.5f;
+
+        // 1. Moderate pulse — Increased from 0.6f to 1.1f
+        float breathe = sinf(idleTimer * 1.1f + layerPhase) * 0.11f;
+
+        // 2. Faster flicker — Increased from 2.2f/3.5f to 4.2f/6.0f
+        // This gives back that "fire" energy without being too jittery
+        float flicker = sinf(idleTimer * 4.2f + layerPhase * 1.8f) * 0.05f
+            + sinf(idleTimer * 6.0f + layerPhase * 0.7f) * 0.025f;
+
+        // 3. Upward drift — Increased from 0.8f to 1.4f
+        float drift = sinf(idleTimer * 1.4f + layerPhase * 1.2f) * 0.035f * t;
+
+        // 4. Side sway — Increased from 0.4f to 0.9f
+        float sway = sinf(idleTimer * 0.9f + layerPhase * 0.5f) * 0.010f * t;
+
+        // Apply animation to scale
+        float sX = (baseScaleX + t * 0.15f) * (1.0f + breathe * 0.4f + flicker * 0.2f);
+        float sY = (baseScaleY + t * 0.3f) * 2.0f * (1.0f + breathe * 0.9f + flicker * 0.4f);
+        float sZ = 0.05f;
+
+        // Alpha intensity
+        float alpha = 0.10f * (1.0f - t) * (0.80f + breathe * 0.4f + flicker * 0.6f);
+        if (alpha < 0.0f) alpha = 0.0f;
+
+
+        glPushMatrix();
+        glTranslatef(sway, baseY + 0.65f + drift, 0.0f);
+
+        // Apply the scales to the sphere to make it an oval
+        glScalef(sX, sY, sZ);
+
+        // Pure intense Red
+        glColor4f(0.30f, 1.00f, 0.50f, alpha/4);
+
+        // Back to the oval glow
+        gluSphere(quad, 1.0f, 16, 16);
+        glPopMatrix();
+    }
+    glDepthMask(GL_TRUE);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+
+
+
+    // =====================================================
+    // INNER LIGHTER GREEN ACCENT: darkGreenSword texture
+    // =====================================================
+    if (useDarkGreenTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texDarkGreenSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else { glColor3f(0.30f, 0.90f, 0.55f); }
+    glPushMatrix(); glTranslatef(0, 0.05f, 0.002f);
+    drawBladePrism(0.055f, 0.010f, 0.055f, 0.010f, 1.05f); glPopMatrix();
+    glPushMatrix(); glTranslatef(0, 1.10f, 0.002f);
+    drawBladePrism(0.055f, 0.010f, 0.001f, 0.001f, 0.35f); glPopMatrix();
+    if (useDarkGreenTex) glDisable(GL_TEXTURE_2D);
+
+    // =====================================================
+    // DARK SPINE: darkGreenSword texture
+    // =====================================================
+    if (useDarkGreenTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texDarkGreenSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else { glColor3f(0.04f, 0.35f, 0.14f); }
+    glPushMatrix(); glTranslatef(0, 0.05f, 0);
+    drawBladePrism(0.008f, 0.032f, 0.008f, 0.032f, 1.05f); glPopMatrix();
+    glPushMatrix(); glTranslatef(0, 1.10f, 0);
+    drawBladePrism(0.008f, 0.032f, 0.001f, 0.002f, 0.35f); glPopMatrix();
+    if (useDarkGreenTex) glDisable(GL_TEXTURE_2D);
+
+    // =====================================================
+    // GREEN DIAMOND: darkGreenSword texture
+    // =====================================================
+    glPushMatrix();
+    if (useDarkGreenTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texDarkGreenSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else { glColor3f(0.1f, 0.5f, 0.15f); }
+    glTranslatef(0, 0.04f, 0); glScalef(1.2f, 1.2f, 1.2f);
+    // Bottom cone
+    glPushMatrix(); glTranslatef(0, 0.18f, 0); glRotatef(90, 1, 0, 0);
+    gluCylinder(quad, 0, 0.045f, 0.08f, 12, 2); glPopMatrix();
+    // Top cone
+    glPushMatrix(); glTranslatef(0, 0.02f, 0); glRotatef(-90, 1, 0, 0);
+    gluCylinder(quad, 0, 0.045f, 0.08f, 12, 2); glPopMatrix();
+    // Equator band
+    glPushMatrix(); glTranslatef(0, 0.1f, 0); glRotatef(-90, 1, 0, 0);
+    gluCylinder(quad, 0.047f, 0.047f, 0.008f, 12, 1);
+    gluDisk(quad, 0, 0.047f, 12, 1);
+    glTranslatef(0, 0, 0.008f); gluDisk(quad, 0, 0.047f, 12, 1);
+    glPopMatrix();
+    if (useDarkGreenTex) glDisable(GL_TEXTURE_2D);
+    glPopMatrix();
+
+    // =====================================================
+    // RING: silver texture on tube + beads + border
+    //       darkGreen texture on filled center disc + gem
+    // =====================================================
+    glPushMatrix();
+    glRotatef(180, 1, 0, 0); glScalef(0.8f, 0.55f, 1); glTranslatef(0, -0.15f, 0);
+    float ringR = 0.12f, tubeR = 0.020f; int ringSegs = 20;
+
+    // Ring tube - silver
+    if (useSilverTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texSilverSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else { glColor3f(0.78f, 0.80f, 0.84f); }
+    for (int i = 0; i < ringSegs; i++) {
+        float a0 = (float)i / ringSegs * 2 * PI;
+        float a1 = (float)(i + 1) / ringSegs * 2 * PI;
         float x0 = cosf(a0) * ringR, y0 = sinf(a0) * ringR;
         float x1 = cosf(a1) * ringR, y1 = sinf(a1) * ringR;
-        float mx = (x0 + x1) * 0.5f;
-        float my = (y0 + y1) * 0.5f;
+        float mx = (x0 + x1) * 0.5f, my = (y0 + y1) * 0.5f;
         float len = sqrtf((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
-        float ang = atan2f(y1 - y0, x1 - x0) * 180.0f / PI;
-
-        glPushMatrix();
-        glTranslatef(mx, my, 0.0f);
-        glRotatef(ang, 0.0f, 0.0f, 1.0f);
-        glRotatef(90.0f, 0.0f, 1.0f, 0.0f);
+        float ang = atan2f(y1 - y0, x1 - x0) * 180 / PI;
+        glPushMatrix(); glTranslatef(mx, my, 0); glRotatef(ang, 0, 0, 1); glRotatef(90, 0, 1, 0);
         gluCylinder(quad, tubeR, tubeR, len, 6, 1);
-        gluDisk(quad, 0, tubeR, 6, 1);
-        glTranslatef(0, 0, len);
-        gluDisk(quad, 0, tubeR, 6, 1);
+        gluDisk(quad, 0, tubeR, 6, 1); glTranslatef(0, 0, len); gluDisk(quad, 0, tubeR, 6, 1);
         glPopMatrix();
     }
+    if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    glColor3f(0.88f, 0.90f, 0.95f);
-    for (int i = 0; i < 10; i++)
-    {
-        float a = (float)i / 10.0f * 2.0f * PI;
-        float vx = cosf(a) * ringR;
-        float vy = sinf(a) * ringR;
-        glPushMatrix();
-        glTranslatef(vx, vy, 0.0f);
-        gluSphere(quad, 0.013f, 6, 6);
-        glPopMatrix();
+    // Bead decorations - silver
+    if (useSilverTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texSilverSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
     }
+    else { glColor3f(0.88f, 0.90f, 0.95f); }
+    for (int i = 0; i < 10; i++) {
+        float a = (float)i / 10 * 2 * PI;
+        glPushMatrix(); glTranslatef(cosf(a) * ringR, sinf(a) * ringR, 0);
+        gluSphere(quad, 0.013f, 6, 6); glPopMatrix();
+    }
+    if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    glColor3f(0.10f, 0.68f, 0.30f);
-    glPushMatrix();
-    glTranslatef(0.0f, 0.0f, tubeR * 0.5f);
-    gluDisk(quad, 0, ringR - tubeR, 20, 3);
-    glPopMatrix();
-    glPushMatrix();
-    glTranslatef(0.0f, 0.0f, -tubeR * 0.5f);
-    glRotatef(180.0f, 1.0f, 0.0f, 0.0f);
-    gluDisk(quad, 0, ringR - tubeR, 20, 3);
-    glPopMatrix();
+    // Filled center disc - darkGreen
+    if (useDarkGreenTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texDarkGreenSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else { glColor3f(0.10f, 0.68f, 0.30f); }
+    glPushMatrix(); glTranslatef(0, 0, tubeR * 0.5f);
+    gluDisk(quad, 0, ringR - tubeR, 20, 3); glPopMatrix();
+    glPushMatrix(); glTranslatef(0, 0, -tubeR * 0.5f); glRotatef(180, 1, 0, 0);
+    gluDisk(quad, 0, ringR - tubeR, 20, 3); glPopMatrix();
 
-    //sphere + cyllinder
+    // Center gem sphere + cylinder - darkGreen
     glPushMatrix();
-    glColor3f(0.1f, 0.5f, 0.15f);
-    glScalef(1.0f, 1.2f, 0.8f);
+    if (!useDarkGreenTex) glColor3f(0.1f, 0.5f, 0.15f);
+    glScalef(1, 1.2f, 0.8f);
     gluSphere(quad, 0.04f, 15, 15);
     glRotatef(90, 1, 0, 0);
     gluCylinder(quad, 0.04f, 0.04f, 0.05f, 20, 1);
     glPopMatrix();
+    if (useDarkGreenTex) glDisable(GL_TEXTURE_2D);
 
-    glColor3f(0.05f, 0.40f, 0.18f);
-    glPushMatrix();
-    glTranslatef(0.0f, 0.0f, tubeR * 0.5f);
-    gluDisk(quad, ringR - tubeR - 0.008f, ringR - tubeR, 20, 1);
-    glPopMatrix();
+    // Inner border ring - darkGreen
+    if (useDarkGreenTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texDarkGreenSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else { glColor3f(0.05f, 0.40f, 0.18f); }
+    glPushMatrix(); glTranslatef(0, 0, tubeR * 0.5f);
+    gluDisk(quad, ringR - tubeR - 0.008f, ringR - tubeR, 20, 1); glPopMatrix();
+    if (useDarkGreenTex) glDisable(GL_TEXTURE_2D);
 
     glPopMatrix(); // end ring
 
-    // Connector sleeve
-    glColor3f(0.72f, 0.74f, 0.78f);
-    glPushMatrix();
-    glTranslatef(0.0f, -0.02f, 0.0f);
-    glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+    // =====================================================
+    // CONNECTOR: silver texture
+    // =====================================================
+    if (useSilverTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texSilverSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else { glColor3f(0.72f, 0.74f, 0.78f); }
+    glPushMatrix(); glTranslatef(0, -0.02f, 0); glRotatef(-90, 1, 0, 0);
     gluCylinder(quad, 0.025f, 0.025f, 0.040f, 10, 1);
     gluDisk(quad, 0, 0.025f, 10, 1);
     glTranslatef(0, 0, 0.040f); gluDisk(quad, 0, 0.025f, 10, 1);
     glPopMatrix();
+    if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // =========================================================
-    //  HANDLE: NO rotation/tilt. BIG radius at top, SMALL at bottom.
-    //  Dark green grip, silver lower section. Original pommel.
-    // =========================================================
-
-    // Dark green grip - BIG (0.028) at top, SMALL (0.018) at bottom
-    glColor3f(0.1f, 0.5f, 0.15f);
-    glPushMatrix();
-    glTranslatef(0.0f, -0.3f, 0.0f);
-    glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-    gluCylinder(quad, 0.028f, 0.048f, 0.32f, 5, 4); 
+    // =====================================================
+    // HANDLE: green handle texture
+    // =====================================================
+    if (useHandleTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texGreenHandle);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else { glColor3f(0.1f, 0.5f, 0.15f); }
+    glPushMatrix(); glTranslatef(0, -0.3f, 0); glRotatef(-90, 1, 0, 0);
+    gluCylinder(quad, 0.028f, 0.048f, 0.32f, 5, 4);
     gluDisk(quad, 0, 0.028f, 10, 1);
-    glTranslatef(0, 0, 0.32f);
-    gluDisk(quad, 0, 0.018f, 10, 1);
+    glTranslatef(0, 0, 0.32f); gluDisk(quad, 0, 0.018f, 10, 1);
     glPopMatrix();
-
-
-    glColor3f(0.1f, 0.5f, 0.15f);
-    glPushMatrix();
-    glTranslatef(0.0f, -0.4f, 0.0f);
-    glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+    glPushMatrix(); glTranslatef(0, -0.4f, 0); glRotatef(-90, 1, 0, 0);
     gluCylinder(quad, 0.048f, 0.018f, 0.32f, 5, 4);
     gluDisk(quad, 0, 0.028f, 10, 1);
     glTranslatef(0, 0, 0.32f); gluDisk(quad, 0, 0.018f, 10, 1);
     glPopMatrix();
+    if (useHandleTex) glDisable(GL_TEXTURE_2D);
 
-    // Silver grip bands
-    glColor3f(0.76f, 0.78f, 0.82f);
-    glPushMatrix();
-    glTranslatef(0.0f, -0.25f, 0.0f);
-    glRotatef(-90.0f, 1, 0, 0);
-    gluCylinder(quad, 0.035f, 0.035f, 0.08, 10, 1);
+    // =====================================================
+    // SILVER GRIP BANDS: silver texture
+    // =====================================================
+    if (useSilverTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texSilverSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else { glColor3f(0.76f, 0.78f, 0.82f); }
+    glPushMatrix(); glTranslatef(0, -0.25f, 0); glRotatef(-90, 1, 0, 0);
+    gluCylinder(quad, 0.035f, 0.035f, 0.08f, 10, 1);
     gluDisk(quad, 0, 0.035f, 10, 1);
     glTranslatef(0, 0, 0.030f); gluDisk(quad, 0, 0.035f, 10, 1);
     glPopMatrix();
 
-    glPushMatrix();
-    glColor3f(0.76f, 0.78f, 0.82f);
-    glTranslatef(0.0f, -0.03f, 0.0f);
-    glRotatef(-90.0f, 1, 0, 0);
+    glPushMatrix(); glTranslatef(0, -0.03f, 0); glRotatef(-90, 1, 0, 0);
     gluCylinder(quad, 0.06f, 0.06f, 0.040f, 10, 1);
     gluDisk(quad, 0, 0.06f, 10, 1);
     glTranslatef(0, 0, 0.030f); gluDisk(quad, 0, 0.06f, 10, 1);
     glPopMatrix();
+    if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // =========================================================
-    //  POMMEL: Original flattened silver sphere
-    // =========================================================
-    glColor3f(0.76f, 0.78f, 0.82f);
-    glPushMatrix();
-    glTranslatef(0.0f, -0.4f, 0.0f);
-    glScalef(1.0f, 0.35f, 1.0f);
-    gluSphere(quad, 0.048f, 10, 8);
+    // =====================================================
+    // POMMEL: silver texture
+    // =====================================================
+    if (useSilverTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texSilverSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else { glColor3f(0.76f, 0.78f, 0.82f); }
+    glPushMatrix(); glTranslatef(0, -0.4f, 0); glScalef(1, 0.35f, 1);
+    gluSphere(quad, 0.048f, 10, 8); glPopMatrix();
+    if (useSilverTex) glDisable(GL_TEXTURE_2D);
+
     glPopMatrix();
-
-
-    glPopMatrix(); // end sword
 }
 
 // ============================================================
-//  WATER SWORD (Blue)
+//  WATER SWORD
 // ============================================================
 void drawWaterSword(float bobAngle, float side)
 {
     glPushMatrix();
     applySwordTransform(bobAngle, side);
 
-    // =========================================================
-    //  BLADE: Wide crystal blue, straight then taper
-    // =========================================================
+    // Texture flags
+    bool useBladeTex = (texMode == 0 && texBlueSword != 0);
+    bool useLightBlueTex = (texMode == 0 && texLightBlueSword != 0);
+    bool useSilverTex = (texMode == 0 && texSilverSword != 0);
+    bool useSeaTex = (texMode == 0 && texSeaSword != 0);
+    bool useHandleTex = (texMode == 0 && texBlueHandle != 0);
+
+    // =====================================================
+    // BLADE: texBlueSword (translucent)
+    // =====================================================
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glColor4f(0.50f, 0.78f, 1.00f, 0.85f);
-    glPushMatrix();
-    glTranslatef(0.0f, 0.2f, 0.0f);
-    drawBladePrism(0.13f, 0.032f, 0.13f, 0.032f, 0.95f); // straight section
-    glPopMatrix();
-    glColor4f(0.50f, 0.78f, 1.00f, 0.85f);
-    glPushMatrix();
-    glTranslatef(0.0f, 1.15f, 0.0f);
-    drawBladePrism(0.13f, 0.032f, 0.003f, 0.003f, 0.38f); // taper to tip
-    glPopMatrix();
+    if (useBladeTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texBlueSword);
+        glColor4f(1.0f, 1.0f, 1.0f, 0.85f);
+    }
+    else {
+        glColor4f(0.50f, 0.78f, 1.00f, 0.85f);
+    }
+    glPushMatrix(); glTranslatef(0, 0.2f, 0);
+    drawBladePrism(0.13f, 0.032f, 0.13f, 0.032f, 0.95f); glPopMatrix();
+    glPushMatrix(); glTranslatef(0, 1.15f, 0);
+    drawBladePrism(0.13f, 0.032f, 0.003f, 0.003f, 0.38f); glPopMatrix();
+    if (useBladeTex) glDisable(GL_TEXTURE_2D);
     glDisable(GL_BLEND);
 
-    // Inner brighter crystal layer - straight
-    glPushMatrix();
-    glTranslatef(0.0f, 0.2f, 0.0f);
-    drawBox(0.09f, 0.03f, 0.038f);
-    glPopMatrix();
-    
-    glColor3f(0.82f, 0.94f, 1.00f);
-    glPushMatrix();
-    glTranslatef(0.0f, 0.2f, 0.0f);
-    drawBladePrism(0.065f, 0.038f, 0.065f, 0.038f, 0.95f);
-    glPopMatrix();
-    // Inner - taper
-    glPushMatrix();
-    glTranslatef(0.0f, 1.15f, 0.0f);
-    drawBladePrism(0.065f, 0.038f, 0.001f, 0.001f, 0.38f);
-    glPopMatrix();
 
+    // =====================================================
+    // OVAL GLOW AROUND BLADE
+    // A stretched ellipsoid sitting along the blade length
+    // =====================================================
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    glDepthMask(GL_FALSE);             // Prevents layers from clipping each other
 
-    // =========================================================
-    //  TWISTED WAVE RIBBONS - Tighter & Rotated
-    // =========================================================
+    int numLayers = 100;
+    float baseY = -0.1f;
+    float baseScaleX = 0.05f;
+    float baseScaleY = 0.3f;
 
-    int   waveSegs = 32; // Increased segments for a smoother, tighter twist
-    float waveLen = 0.25f;
-
-    // --- LEFT / FRONT ribbon ---
-    glColor3f(0.60f, 0.88f, 1.00f);
-    for (int s = 0; s < waveSegs; s++)
+    for (int i = 0; i < numLayers; i++)
     {
-        float t0 = (float)s / waveSegs;
-        float t1 = (float)(s + 1) / waveSegs;
+        float t = (float)i / (numLayers - 1);
 
-        // INCREASED MULTIPLIER (from 2.5 to 4.5) makes it twist more times 
-        // This makes the "long" look go away and keeps twists near each other
-        float angle0 = t0 * 2.25f * PI;
-        float angle1 = t1 * 2.25f * PI;
+        // Phase offset for layers
+        float layerPhase = t * 2.5f;
 
-        // REDUCED rx further to 0.045f to keep ribbons very near the center
-        float rx0 = 0.045f - t0 * 0.02f;
-        float rx1 = 0.045f - t1 * 0.02f;
+        // 1. Moderate pulse — Increased from 0.6f to 1.1f
+        float breathe = sinf(idleTimer * 1.1f + layerPhase) * 0.11f;
 
-        float x0 = cosf(angle0) * rx0;
-        float z0 = sinf(angle0) * rx0 * 0.5f;
-        float x1 = cosf(angle1) * rx1;
-        float z1 = sinf(angle1) * rx1 * 0.5f;
-        float y0 = t0 * waveLen;
-        float y1 = t1 * waveLen;
+        // 2. Faster flicker — Increased from 2.2f/3.5f to 4.2f/6.0f
+        // This gives back that "fire" energy without being too jittery
+        float flicker = sinf(idleTimer * 4.2f + layerPhase * 1.8f) * 0.05f
+            + sinf(idleTimer * 6.0f + layerPhase * 0.7f) * 0.025f;
+
+        // 3. Upward drift — Increased from 0.8f to 1.4f
+        float drift = sinf(idleTimer * 1.4f + layerPhase * 1.2f) * 0.035f * t;
+
+        // 4. Side sway — Increased from 0.4f to 0.9f
+        float sway = sinf(idleTimer * 0.9f + layerPhase * 0.5f) * 0.010f * t;
+
+        // Apply animation to scale
+        float sX = (baseScaleX + t * 0.15f) * (1.0f + breathe * 0.4f + flicker * 0.2f);
+        float sY = (baseScaleY + t * 0.3f) * 2.0f * (1.0f + breathe * 0.9f + flicker * 0.4f);
+        float sZ = 0.05f;
+
+        // Alpha intensity
+        float alpha = 0.10f * (1.0f - t) * (0.80f + breathe * 0.4f + flicker * 0.6f);
+        if (alpha < 0.0f) alpha = 0.0f;
+
 
         glPushMatrix();
-        glTranslatef(x0, y0, z0);
+        glTranslatef(sway, baseY + 0.65f + drift, 0.0f);
 
-        // --- UPDATED ROTATIONS ---
-        glRotatef(90.0f, 1.0f, 0.0f, 0.0f);   // Rotate X 90
-        glRotatef(135.0f, 0.0f, 0.0f, 1.0f);  // Changed Z to -45
+        // Apply the scales to the sphere to make it an oval
+        glScalef(sX, sY, sZ);
 
-        float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
-        float len = sqrtf(dx * dx + dy * dy + dz * dz);
-        if (len > 0.0001f) {
-            float ax = -dz, az = dx;
-            float angDeg = acosf(dy / len) * 180.0f / PI;
-            glRotatef(angDeg, ax, 0.0f, az);
-        }
-        float segThick = 0.020f - t0 * 0.008f;
-        gluCylinder(quad, segThick, segThick, len, 6, 1);
-        gluDisk(quad, 0, segThick, 6, 1);
-        glTranslatef(0, 0, len); gluDisk(quad, 0, segThick, 6, 1);
+        glColor4f(0.10f, 0.40f, 1.00f, alpha/4);
+
+        // Back to the oval glow
+        gluSphere(quad, 1.0f, 16, 16);
         glPopMatrix();
     }
+    glDepthMask(GL_TRUE);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    // --- RIGHT / BACK ribbon (Offset by PI) ---
-    glColor3f(0.60f, 0.88f, 1.00f);
-    for (int s = 0; s < waveSegs; s++)
-    {
-        float t0 = (float)s / waveSegs;
-        float t1 = (float)(s + 1) / waveSegs;
 
-        float angle0 = t0 * 2.25f * PI + PI;
-        float angle1 = t1 * 2.25f * PI + PI;
 
-        float rx0 = 0.045f - t0 * 0.02f;
-        float rx1 = 0.045f - t1 * 0.02f;
 
-        float x0 = cosf(angle0) * rx0;
-        float z0 = sinf(angle0) * rx0 * 0.5f;
-        float x1 = cosf(angle1) * rx1;
-        float z1 = sinf(angle1) * rx1 * 0.5f;
-        float y0 = t0 * waveLen;
-        float y1 = t1 * waveLen;
+    // =====================================================
+    // INNER CRYSTAL LAYER: texLightBlueSword
+    // =====================================================
+    glPushMatrix(); glTranslatef(0, 0.2f, 0); drawBox(0.09f, 0.03f, 0.038f); glPopMatrix();
 
-        glPushMatrix();
-        glTranslatef(x0, y0, z0);
+    if (useLightBlueTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texLightBlueSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.82f, 0.94f, 1.00f);
+    }
+    glPushMatrix(); glTranslatef(0, 0.2f, 0);
+    drawBladePrism(0.065f, 0.038f, 0.065f, 0.038f, 0.95f); glPopMatrix();
+    glPushMatrix(); glTranslatef(0, 1.15f, 0);
+    drawBladePrism(0.065f, 0.038f, 0.001f, 0.001f, 0.38f); glPopMatrix();
+    if (useLightBlueTex) glDisable(GL_TEXTURE_2D);
 
-        // --- UPDATED ROTATIONS ---
-        glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-        glRotatef(135.0f, 0.0f, 0.0f, 1.0f);
+    // =====================================================
+    // WAVE RIBBONS: texLightBlueSword
+    // =====================================================
+    int waveSegs = 32; float waveLen = 0.25f;
 
+    if (useLightBlueTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texLightBlueSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.60f, 0.88f, 1.00f);
+    }
+    for (int s = 0; s < waveSegs; s++) {
+        float t0 = (float)s / waveSegs, t1 = (float)(s + 1) / waveSegs;
+        float angle0 = t0 * 2.25f * PI, angle1 = t1 * 2.25f * PI;
+        float rx0 = 0.045f - t0 * 0.02f, rx1 = 0.045f - t1 * 0.02f;
+        float x0 = cosf(angle0) * rx0, z0 = sinf(angle0) * rx0 * 0.5f;
+        float x1 = cosf(angle1) * rx1, z1 = sinf(angle1) * rx1 * 0.5f;
+        float y0 = t0 * waveLen, y1 = t1 * waveLen;
+        glPushMatrix(); glTranslatef(x0, y0, z0);
+        glRotatef(90, 1, 0, 0); glRotatef(135, 0, 0, 1);
         float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
         float len = sqrtf(dx * dx + dy * dy + dz * dz);
-        if (len > 0.0001f) {
-            float ax = -dz, az = dx;
-            float angDeg = acosf(dy / len) * 180.0f / PI;
-            glRotatef(angDeg, ax, 0.0f, az);
-        }
-        float segThick = 0.016f - t0 * 0.006f;
-        gluCylinder(quad, segThick, segThick, len, 6, 1);
-        gluDisk(quad, 0, segThick, 6, 1);
-        glTranslatef(0, 0, len); gluDisk(quad, 0, segThick, 6, 1);
-        glPopMatrix();
+        if (len > 0.0001f) { float ax = -dz, az = dx; float angDeg = acosf(dy / len) * 180 / PI; glRotatef(angDeg, ax, 0, az); }
+        float st = 0.020f - t0 * 0.008f;
+        gluCylinder(quad, st, st, len, 6, 1); gluDisk(quad, 0, st, 6, 1);
+        glTranslatef(0, 0, len); gluDisk(quad, 0, st, 6, 1); glPopMatrix();
     }
+    for (int s = 0; s < waveSegs; s++) {
+        float t0 = (float)s / waveSegs, t1 = (float)(s + 1) / waveSegs;
+        float angle0 = t0 * 2.25f * PI + PI, angle1 = t1 * 2.25f * PI + PI;
+        float rx0 = 0.045f - t0 * 0.02f, rx1 = 0.045f - t1 * 0.02f;
+        float x0 = cosf(angle0) * rx0, z0 = sinf(angle0) * rx0 * 0.5f;
+        float x1 = cosf(angle1) * rx1, z1 = sinf(angle1) * rx1 * 0.5f;
+        float y0 = t0 * waveLen, y1 = t1 * waveLen;
+        glPushMatrix(); glTranslatef(x0, y0, z0);
+        glRotatef(90, 1, 0, 0); glRotatef(135, 0, 0, 1);
+        float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+        float len = sqrtf(dx * dx + dy * dy + dz * dz);
+        if (len > 0.0001f) { float ax = -dz, az = dx; float angDeg = acosf(dy / len) * 180 / PI; glRotatef(angDeg, ax, 0, az); }
+        float st = 0.016f - t0 * 0.006f;
+        gluCylinder(quad, st, st, len, 6, 1); gluDisk(quad, 0, st, 6, 1);
+        glTranslatef(0, 0, len); gluDisk(quad, 0, st, 6, 1); glPopMatrix();
+    }
+    if (useLightBlueTex) glDisable(GL_TEXTURE_2D);
 
-    // =========================================================
-    //  GUARD BASE: Two swept gold/ivory wing shapes flaring out
-    //  from base of blade (like the concept art swept wings)
-    //  These replace the flat crossbar
-    // =========================================================
-
-    // Left swept wing - curves up and out
-    glPushMatrix();
-    glRotatef(180.0f, 1, 0, 0);
-    glTranslatef(0.05f, -0.3f, 0.0f);
-    glColor4f(0.50f, 0.78f, 1.00f, 0.85f);
-
-    glPushMatrix(); 
-    glTranslatef(-0.08f, 0.05f, 0.0f); 
-    glRotatef(50.0f, 0, 0, 1);
-    drawBladePrism(0.06f, 0.022f, 0.008f, 0.012f, 0.22f); 
-    glPopMatrix();
-    glPushMatrix(); glTranslatef(-0.20f, 0.18f, 0.0f); glRotatef(30.0f, 0, 0, 1);
+    // =====================================================
+    // GUARD WINGS: texLightBlueSword
+    // =====================================================
+    if (useLightBlueTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texLightBlueSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor4f(0.50f, 0.78f, 1.00f, 0.85f);
+    }
+    // Left wing
+    glPushMatrix(); glRotatef(180, 1, 0, 0); glTranslatef(0.05f, -0.3f, 0);
+    glPushMatrix(); glTranslatef(-0.08f, 0.05f, 0); glRotatef(50, 0, 0, 1);
+    drawBladePrism(0.06f, 0.022f, 0.008f, 0.012f, 0.22f); glPopMatrix();
+    glPushMatrix(); glTranslatef(-0.20f, 0.18f, 0); glRotatef(30, 0, 0, 1);
     drawBladePrism(0.04f, 0.018f, 0.003f, 0.008f, 0.18f); glPopMatrix();
-    // Wing tip knob
-    glPushMatrix(); glTranslatef(-0.30f, 0.30f, 0.0f);
-    gluSphere(quad, 0.025f, 8, 8); glPopMatrix();
-    // Wing secondary feather
-    glPushMatrix(); glTranslatef(-0.12f, 0.09f, 0.0f); glRotatef(70.0f, 0, 0, 1);
+    glPushMatrix(); glTranslatef(-0.30f, 0.30f, 0); gluSphere(quad, 0.025f, 8, 8); glPopMatrix();
+    glPushMatrix(); glTranslatef(-0.12f, 0.09f, 0); glRotatef(70, 0, 0, 1);
     drawBladePrism(0.035f, 0.015f, 0.002f, 0.008f, 0.14f); glPopMatrix();
     glPopMatrix();
-
-    // Right swept wing
-
-
-    glPushMatrix();
-    glRotatef(180.0f, 1, 0, 0);
-    glTranslatef(-0.05f, -0.3f, 0.0f);
-    glColor4f(0.50f, 0.78f, 1.00f, 0.85f);
-
-    glPushMatrix(); 
-    glTranslatef(0.08f, 0.05f, 0.0f); 
-    glRotatef(-50.0f, 0, 0, 1);
-    drawBladePrism(0.06f, 0.022f, 0.008f, 0.012f, 0.22f); 
-    glPopMatrix();
-    glPushMatrix(); glTranslatef(0.20f, 0.18f, 0.0f); glRotatef(-30.0f, 0, 0, 1);
+    // Right wing
+    glPushMatrix(); glRotatef(180, 1, 0, 0); glTranslatef(-0.05f, -0.3f, 0);
+    glPushMatrix(); glTranslatef(0.08f, 0.05f, 0); glRotatef(-50, 0, 0, 1);
+    drawBladePrism(0.06f, 0.022f, 0.008f, 0.012f, 0.22f); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.20f, 0.18f, 0); glRotatef(-30, 0, 0, 1);
     drawBladePrism(0.04f, 0.018f, 0.003f, 0.008f, 0.18f); glPopMatrix();
-
-    glPushMatrix(); 
-    glTranslatef(0.30f, 0.30f, 0.0f);
-    gluSphere(quad, 0.028f, 8, 8); 
-    glPopMatrix();
-
-    glPushMatrix(); 
-    glTranslatef(0.14f, 0.10f, 0.0f); 
-    glRotatef(-70.0f, 0, 0, 1);
+    glPushMatrix(); glTranslatef(0.30f, 0.30f, 0); gluSphere(quad, 0.028f, 8, 8); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.14f, 0.10f, 0); glRotatef(-70, 0, 0, 1);
     drawBladePrism(0.035f, 0.015f, 0.002f, 0.008f, 0.14f); glPopMatrix();
-
     glPopMatrix();
+    if (useLightBlueTex) glDisable(GL_TEXTURE_2D);
 
-    // Center connector piece + blue gem (same as before)
-    glColor3f(0.72f, 0.86f, 1.00f);
-    glPushMatrix(); 
-    glTranslatef(0.0f, -0.02f, 0.0f); 
-    glRotatef(-90, 1, 0, 0);
+    // =====================================================
+    // CENTER CONNECTOR: texLightBlueSword
+    // =====================================================
+    if (useLightBlueTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texLightBlueSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.72f, 0.86f, 1.00f);
+    }
+    glPushMatrix(); glTranslatef(0, -0.02f, 0); glRotatef(-90, 1, 0, 0);
     gluCylinder(quad, 0.06f, 0.06f, 0.050f, 10, 1);
     gluDisk(quad, 0, 0.06f, 10, 1);
     glTranslatef(0, 0, 0.030f); gluDisk(quad, 0, 0.06f, 10, 1);
     glPopMatrix();
+    if (useLightBlueTex) glDisable(GL_TEXTURE_2D);
 
-
-
-    // =========================================================
-    //  HANDLE: Deep blue, BIG to SMALL radius, no tilt
-    // =========================================================
-    glColor3f(0.16f, 0.30f, 0.68f);
-    glPushMatrix();
-    glTranslatef(0.0f, -0.28f, 0.0f);
-    glRotatef(-90.0f, 1, 0, 0);
-    gluCylinder(quad, 0.02f, 0.035f, 0.32f, 5, 4); // BIG top -> SMALL bottom
+    // =====================================================
+    // HANDLE: texBlueHandle (blue grip)
+    // =====================================================
+    if (useHandleTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texBlueHandle);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.16f, 0.30f, 0.68f);
+    }
+    glPushMatrix(); glTranslatef(0, -0.28f, 0); glRotatef(-90, 1, 0, 0);
+    gluCylinder(quad, 0.02f, 0.035f, 0.32f, 5, 4);
     gluDisk(quad, 0, 0.02f, 10, 1);
-    glTranslatef(0, 0, 0.32f); 
+    glTranslatef(0, 0, 0.32f); gluDisk(quad, 0, 0.035f, 10, 1);
+    glPopMatrix();
+    glPushMatrix(); glTranslatef(0, -0.38f, 0); glRotatef(-90, 1, 0, 0);
+    gluCylinder(quad, 0.035f, 0.02f, 0.32f, 5, 4);
     gluDisk(quad, 0, 0.035f, 10, 1);
+    glTranslatef(0, 0, 0.32f); gluDisk(quad, 0, 0.02f, 10, 1);
     glPopMatrix();
+    if (useHandleTex) glDisable(GL_TEXTURE_2D);
 
-    glPushMatrix();
-    glTranslatef(0.0f, -0.38f, 0.0f);
-    glRotatef(-90.0f, 1, 0, 0);
-    gluCylinder(quad, 0.035f, 0.02f, 0.32f, 5, 4); // BIG bottom -> SMALL top
-    gluDisk(quad, 0, 0.035f, 10, 1);
-    glTranslatef(0, 0, 0.32f); 
-    gluDisk(quad, 0, 0.02f, 10, 1);
-    glPopMatrix();
+    // =====================================================
+    // POMMEL SPHERE (was white/glColor3f(1,1,1)): texSilverSword
+    // =====================================================
+    if (useSilverTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texSilverSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    glPushMatrix(); glTranslatef(0, -0.38f, 0); glScalef(1, 0.55f, 1);
+    gluSphere(quad, 0.038f, 10, 8); glPopMatrix();
+    if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    glColor3f(1.0, 1.0, 1.0f);
-    glPushMatrix();
-    glTranslatef(0.0f, -0.38f, 0.0f);
-    glScalef(1.0f, 0.55f, 1.0f);
-    gluSphere(quad, 0.038f, 10, 8);
-    glPopMatrix();
 
-    
-    glColor3f(1.0,1.0,1.0f);
+    // =====================================================
+    if (useSilverTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texSilverSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.30f, 0.55f, 0.90f);
+    }
     for (int b = 0; b < 3; b++) {
-        glPushMatrix();
-        glTranslatef(0.0f, -0.08f - b * 0.1f, 0.0f);
-        glRotatef(-90.0f, 1, 0, 0);
+        glPushMatrix(); glTranslatef(0, -0.08f - b * 0.1f, 0); glRotatef(-90, 1, 0, 0);
         gluCylinder(quad, 0.044f, 0.044f, 0.013f, 10, 1);
         gluDisk(quad, 0, 0.044f, 10, 1);
-        glTranslatef(0, 0, 0.013f); 
-        gluDisk(quad, 0, 0.044f, 10, 1);
+        glTranslatef(0, 0, 0.013f); gluDisk(quad, 0, 0.044f, 10, 1);
         glPopMatrix();
     }
-
-
-
+    if (useSeaTex) glDisable(GL_TEXTURE_2D);
 
     glPopMatrix();
 }
 
 // ============================================================
-//  Wind SWORD (White) 
+//  WIND SWORD 
 // ============================================================
-
 void drawWindSword(float bobAngle, float side)
 {
     glPushMatrix();
     applySwordTransform(bobAngle, side);
-    // =====================================================
-    // BLADE: Thin elegant needle
-    // =====================================================
-    glColor3f(0.92f, 0.94f, 0.98f);
-    glPushMatrix();
-    glTranslatef(0.0f, 0.05f, 0.0f);
-    drawBladePrism(0.022f, 0.016f, 0.001f, 0.001f, 1.55f);
-    glPopMatrix();
 
-    // Blade center highlight
-    glColor3f(1.00f, 1.00f, 1.00f);
-    glPushMatrix();
-    glTranslatef(0.0f, 0.05f, 0.0f);
-    drawBladePrism(0.004f, 0.018f, 0.001f, 0.018f, 1.55f);
-    glPopMatrix();
+    // BLADE: whiteSword texture
+    bool useBladeTex = (texMode == 0 && texWhiteSword != 0);
+    if (useBladeTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texWhiteSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.92f, 0.94f, 0.98f);
+    }
+    glPushMatrix(); glTranslatef(0, 0.05f, 0);
+    drawBladePrism(0.022f, 0.016f, 0.001f, 0.001f, 1.55f); glPopMatrix();
+    if (useBladeTex) glDisable(GL_TEXTURE_2D);
+
 
     // =====================================================
-    // GUARD: Compact circular ring
-    // =====================================================
-    float ringR = 0.072f;  // was 0.130
-    float tubeR = 0.010f;  // was 0.018
-    float ringR2 = 0.055f;  // was 0.105
-    float tubeR2 = 0.006f;  // was 0.010
-    int   ringSegs = 20;
+// OVAL GLOW AROUND BLADE
+// A stretched ellipsoid sitting along the blade length
+// =====================================================
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    glDepthMask(GL_FALSE);             // Prevents layers from clipping each other
 
-    // Outer ring
-    glColor3f(0.82f, 0.84f, 0.90f);
-    for (int i = 0; i < ringSegs; i++)
+    int numLayers = 100;
+    float baseY = -0.1f;
+    float baseScaleX = 0.05f;
+    float baseScaleY = 0.3f;
+
+    for (int i = 0; i < numLayers; i++)
     {
-        float a0 = (float)i / ringSegs * 2.0f * PI;
-        float a1 = (float)(i + 1) / ringSegs * 2.0f * PI;
+        float t = (float)i / (numLayers - 1);
+
+        // Phase offset for layers
+        float layerPhase = t * 2.5f;
+
+        // 1. Moderate pulse — Increased from 0.6f to 1.1f
+        float breathe = sinf(idleTimer * 1.1f + layerPhase) * 0.11f;
+
+        // 2. Faster flicker — Increased from 2.2f/3.5f to 4.2f/6.0f
+        // This gives back that "fire" energy without being too jittery
+        float flicker = sinf(idleTimer * 4.2f + layerPhase * 1.8f) * 0.05f
+            + sinf(idleTimer * 6.0f + layerPhase * 0.7f) * 0.025f;
+
+        // 3. Upward drift — Increased from 0.8f to 1.4f
+        float drift = sinf(idleTimer * 1.4f + layerPhase * 1.2f) * 0.035f * t;
+
+        // 4. Side sway — Increased from 0.4f to 0.9f
+        float sway = sinf(idleTimer * 0.9f + layerPhase * 0.5f) * 0.010f * t;
+
+        // Apply animation to scale
+        float sX = (baseScaleX + t * 0.15f) * (1.0f + breathe * 0.4f + flicker * 0.2f);
+        float sY = (baseScaleY + t * 0.3f) * 2.0f * (1.0f + breathe * 0.9f + flicker * 0.4f);
+        float sZ = 0.05f;
+
+        // Alpha intensity
+        float alpha = 0.10f * (1.0f - t) * (0.80f + breathe * 0.4f + flicker * 0.6f);
+        if (alpha < 0.0f) alpha = 0.0f;
+
+
+        glPushMatrix();
+        glTranslatef(sway, baseY + 0.65f + drift, 0.0f);
+        // Apply the scales to the sphere to make it an oval
+        glScalef(sX, sY, sZ);
+
+        glColor4f(0.80f, 0.80f, 0.80f, alpha / 6);
+
+        // Back to the oval glow
+        gluSphere(quad, 1.0f, 16, 16);
+        glPopMatrix();
+    }
+    glDepthMask(GL_TRUE);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+
+
+
+    // Blade highlight
+    glColor3f(1, 1, 1);
+    glPushMatrix(); glTranslatef(0, 0.05f, 0);
+    drawBladePrism(0.004f, 0.018f, 0.001f, 0.018f, 1.55f); glPopMatrix();
+
+    // =====================================================
+    // GUARD ring — silverSword texture on the ring tubes
+    // =====================================================
+    bool useSilverTex = (texMode == 0 && texWhiteHandle != 0);
+
+    float ringR = 0.072f, tubeR = 0.010f, ringR2 = 0.055f, tubeR2 = 0.006f;
+    int ringSegs = 20;
+
+    // Outer ring — silverSword texture
+    if (useSilverTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.82f, 0.84f, 0.90f);
+    }
+    for (int i = 0; i < ringSegs; i++) {
+        float a0 = (float)i / ringSegs * 2 * PI, a1 = (float)(i + 1) / ringSegs * 2 * PI;
         float x0 = cosf(a0) * ringR, y0 = sinf(a0) * ringR;
         float x1 = cosf(a1) * ringR, y1 = sinf(a1) * ringR;
         float mx = (x0 + x1) * 0.5f, my = (y0 + y1) * 0.5f;
         float len = sqrtf((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
-        float angDeg = atan2f(y1 - y0, x1 - x0) * 180.0f / PI;
-        glPushMatrix();
-        glTranslatef(mx, my, 0.0f);
-        glRotatef(angDeg, 0.0f, 0.0f, 1.0f);
-        glRotatef(90.0f, 0.0f, 1.0f, 0.0f);
-        gluCylinder(quad, tubeR, tubeR, len, 7, 1);
-        glPopMatrix();
+        float angDeg = atan2f(y1 - y0, x1 - x0) * 180 / PI;
+        glPushMatrix(); glTranslatef(mx, my, 0); glRotatef(angDeg, 0, 0, 1); glRotatef(90, 0, 1, 0);
+        gluCylinder(quad, tubeR, tubeR, len, 7, 1); glPopMatrix();
     }
+    if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // Inner ring bevel
-    glColor3f(0.90f, 0.92f, 0.97f);
-    for (int i = 0; i < ringSegs; i++)
-    {
-        float a0 = (float)i / ringSegs * 2.0f * PI;
-        float a1 = (float)(i + 1) / ringSegs * 2.0f * PI;
+    // Inner ring — silverSword texture
+    if (useSilverTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.90f, 0.92f, 0.97f);
+    }
+    for (int i = 0; i < ringSegs; i++) {
+        float a0 = (float)i / ringSegs * 2 * PI, a1 = (float)(i + 1) / ringSegs * 2 * PI;
         float x0 = cosf(a0) * ringR2, y0 = sinf(a0) * ringR2;
         float x1 = cosf(a1) * ringR2, y1 = sinf(a1) * ringR2;
         float mx = (x0 + x1) * 0.5f, my = (y0 + y1) * 0.5f;
         float len = sqrtf((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
-        float angDeg = atan2f(y1 - y0, x1 - x0) * 180.0f / PI;
-        glPushMatrix();
-        glTranslatef(mx, my, 0.0f);
-        glRotatef(angDeg, 0.0f, 0.0f, 1.0f);
-        glRotatef(90.0f, 0.0f, 1.0f, 0.0f);
-        gluCylinder(quad, tubeR2, tubeR2, len, 6, 1);
-        glPopMatrix();
+        float angDeg = atan2f(y1 - y0, x1 - x0) * 180 / PI;
+        glPushMatrix(); glTranslatef(mx, my, 0); glRotatef(angDeg, 0, 0, 1); glRotatef(90, 0, 1, 0);
+        gluCylinder(quad, tubeR2, tubeR2, len, 6, 1); glPopMatrix();
     }
+    if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // --- Upper scroll wings (compact) ---
-    glColor3f(0.80f, 0.82f, 0.88f);
+    // Wings — silverSword texture
+    if (useSilverTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.80f, 0.82f, 0.88f);
+    }
     int wingSegs = 7;
     for (int s = 0; s < wingSegs; s++) {
         float t = s / (float)(wingSegs - 1);
-        float wx = -ringR * 0.6f - t * 0.066f;   // was 0.12
-        float wy = ringR * 0.8f + t * 0.077f;   // was 0.14
-        float sz = 0.009f * (1.0f - t * 0.5f);   // was 0.016
-        float a0 = PI * 0.55f + (t - 0.05f) * PI * 0.38f;
-        float a1 = PI * 0.55f + (t + 0.05f) * PI * 0.38f;
-        float angD = atan2f(sinf(a1) - sinf(a0), cosf(a1) - cosf(a0)) * 180.0f / PI;
-        glPushMatrix();
-        glTranslatef(wx, wy, 0.0f);
-        glRotatef(angD, 0.0f, 0.0f, 1.0f);
-        drawBox(0.023f, sz, sz);   // was 0.042
-        glPopMatrix();
+        float wx = -ringR * 0.6f - t * 0.066f, wy = ringR * 0.8f + t * 0.077f, sz = 0.009f * (1 - t * 0.5f);
+        float a0 = PI * 0.55f + (t - 0.05f) * PI * 0.38f, a1 = PI * 0.55f + (t + 0.05f) * PI * 0.38f;
+        float angD = atan2f(sinf(a1) - sinf(a0), cosf(a1) - cosf(a0)) * 180 / PI;
+        glPushMatrix(); glTranslatef(wx, wy, 0); glRotatef(angD, 0, 0, 1); drawBox(0.023f, sz, sz); glPopMatrix();
     }
     for (int s = 0; s < wingSegs; s++) {
         float t = s / (float)(wingSegs - 1);
-        float wx = ringR * 0.6f + t * 0.066f;
-        float wy = ringR * 0.8f + t * 0.077f;
-        float sz = 0.009f * (1.0f - t * 0.5f);
-        float angD = -(atan2f(wy - (ringR * 0.8f), wx - (ringR * 0.6f)) * 180.0f / PI) + 10.0f;
-        glPushMatrix();
-        glTranslatef(wx, wy, 0.0f);
-        glRotatef(-angD + 5.0f * t, 0.0f, 0.0f, 1.0f);
-        drawBox(0.023f, sz, sz);
-        glPopMatrix();
+        float wx = ringR * 0.6f + t * 0.066f, wy = ringR * 0.8f + t * 0.077f, sz = 0.009f * (1 - t * 0.5f);
+        float angD = -(atan2f(wy - (ringR * 0.8f), wx - (ringR * 0.6f)) * 180 / PI) + 10;
+        glPushMatrix(); glTranslatef(wx, wy, 0); glRotatef(-angD + 5 * t, 0, 0, 1); drawBox(0.023f, sz, sz); glPopMatrix();
     }
+    if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // Upper wing tips
-    glColor3f(0.92f, 0.94f, 1.00f);
-    glPushMatrix(); glTranslatef(-0.121f, 0.132f, 0.0f); gluSphere(quad, 0.009f, 7, 7); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.121f, 0.132f, 0.0f); gluSphere(quad, 0.009f, 7, 7); glPopMatrix();
+    // Wing tips — silverSword texture
+    if (useSilverTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.92f, 0.94f, 1.0f);
+    }
+    glPushMatrix(); glTranslatef(-0.121f, 0.132f, 0); gluSphere(quad, 0.009f, 7, 7); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.121f, 0.132f, 0); gluSphere(quad, 0.009f, 7, 7); glPopMatrix();
+    if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // --- Lower droop wings (compact) ---
-    glColor3f(0.78f, 0.80f, 0.86f);
+    // Lower wings — silverSword texture
+    if (useSilverTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.78f, 0.80f, 0.86f);
+    }
     int dSegs = 6;
     for (int s = 0; s < dSegs; s++) {
         float t = s / (float)(dSegs - 1);
-        float wx = -0.044f - t * 0.077f;   // was -0.08 - t*0.14
-        float wy = -ringR * 0.75f - t * 0.066f; // was t*0.12
-        float sz = 0.008f * (1.0f - t * 0.45f); // was 0.014
-        glPushMatrix();
-        glTranslatef(wx, wy, 0.0f);
-        glRotatef(-20.0f - t * 30.0f, 0.0f, 0.0f, 1.0f);
-        drawBox(0.021f, sz, sz);   // was 0.038
-        glPopMatrix();
+        float wx = -0.044f - t * 0.077f, wy = -ringR * 0.75f - t * 0.066f, sz = 0.008f * (1 - t * 0.45f);
+        glPushMatrix(); glTranslatef(wx, wy, 0); glRotatef(-20 - t * 30, 0, 0, 1); drawBox(0.021f, sz, sz); glPopMatrix();
     }
     for (int s = 0; s < dSegs; s++) {
         float t = s / (float)(dSegs - 1);
-        float wx = 0.044f + t * 0.077f;
-        float wy = -ringR * 0.75f - t * 0.066f;
-        float sz = 0.008f * (1.0f - t * 0.45f);
-        glPushMatrix();
-        glTranslatef(wx, wy, 0.0f);
-        glRotatef(20.0f + t * 30.0f, 0.0f, 0.0f, 1.0f);
-        drawBox(0.021f, sz, sz);
-        glPopMatrix();
+        float wx = 0.044f + t * 0.077f, wy = -ringR * 0.75f - t * 0.066f, sz = 0.008f * (1 - t * 0.45f);
+        glPushMatrix(); glTranslatef(wx, wy, 0); glRotatef(20 + t * 30, 0, 0, 1); drawBox(0.021f, sz, sz); glPopMatrix();
     }
+    if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // Lower wing tips
-    glColor3f(0.92f, 0.94f, 1.00f);
-    glPushMatrix(); glTranslatef(-0.132f, -0.121f, 0.0f); gluSphere(quad, 0.008f, 7, 7); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.132f, -0.121f, 0.0f); gluSphere(quad, 0.008f, 7, 7); glPopMatrix();
+    // Lower wing tips — silverSword texture
+    if (useSilverTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.92f, 0.94f, 1.0f);
+    }
+    glPushMatrix(); glTranslatef(-0.132f, -0.121f, 0); gluSphere(quad, 0.008f, 7, 7); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.132f, -0.121f, 0); gluSphere(quad, 0.008f, 7, 7); glPopMatrix();
+    if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // --- CENTER GEM: compact blue oval ---
-    glColor3f(0.55f, 0.72f, 0.95f);
-    glPushMatrix();
-    glScalef(0.9f, 1.5f, 0.45f);
-    gluSphere(quad, 0.032f, 10, 10);   // was 0.058
-    glPopMatrix();
-    // Gem highlight
-    glColor3f(0.82f, 0.92f, 1.00f);
-    glPushMatrix();
-    glTranslatef(0.0f, 0.008f, 0.016f);
-    glScalef(0.5f, 0.7f, 0.3f);
-    gluSphere(quad, 0.019f, 8, 8);    // was 0.035
-    glPopMatrix();
+    // =====================================================
+    // GEM — blueSword texture on the blue oval gem
+    // =====================================================
+    bool useGemTex = (texMode == 0 && texBlueSword != 0);
+    if (useGemTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texBlueSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.55f, 0.72f, 0.95f);
+    }
+    glPushMatrix(); glScalef(0.9f, 1.5f, 0.45f);
+    gluSphere(quad, 0.032f, 10, 10); glPopMatrix();
+    if (useGemTex) glDisable(GL_TEXTURE_2D);
 
-    // Gold accent ring around gem
+    // Gem highlight (no texture)
+    glColor3f(0.82f, 0.92f, 1.0f);
+    glPushMatrix(); glTranslatef(0, 0.008f, 0.016f); glScalef(0.5f, 0.7f, 0.3f);
+    gluSphere(quad, 0.019f, 8, 8); glPopMatrix();
+
+    // Gold accent ring around gem (no texture)
     glColor3f(0.80f, 0.68f, 0.28f);
-    glPushMatrix();
-    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-    gluCylinder(quad, 0.037f, 0.037f, 0.006f, 14, 1);  // was 0.068/0.010
+    glPushMatrix(); glRotatef(90, 1, 0, 0);
+    gluCylinder(quad, 0.037f, 0.037f, 0.006f, 14, 1);
     gluDisk(quad, 0.032f, 0.037f, 14, 1);
     glTranslatef(0, 0, 0.006f); gluDisk(quad, 0.032f, 0.037f, 14, 1);
     glPopMatrix();
 
     // =====================================================
-    // HANDLE: Segmented octagonal grip
+    // HANDLE — whiteSwordHandle texture
     // =====================================================
-    glColor3f(0.78f, 0.80f, 0.86f);
-    glPushMatrix();
-    glTranslatef(0.0f, -0.16f, 0.0f);
-    glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-    gluCylinder(quad, 0.034f, 0.028f, 0.16f, 8, 3);
-    glPopMatrix();
+    bool useHandleTex = (texMode == 0 && texWhiteHandle != 0);
+    if (useHandleTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.78f, 0.80f, 0.86f);
+    }
+    glPushMatrix(); glTranslatef(0, -0.16f, 0); glRotatef(-90, 1, 0, 0);
+    gluCylinder(quad, 0.034f, 0.028f, 0.16f, 8, 3); glPopMatrix();
+    glPushMatrix(); glTranslatef(0, -0.32f, 0); glRotatef(-90, 1, 0, 0);
+    gluCylinder(quad, 0.028f, 0.022f, 0.16f, 8, 3); glPopMatrix();
+    if (useHandleTex) glDisable(GL_TEXTURE_2D);
 
-    glColor3f(0.74f, 0.76f, 0.82f);
-    glPushMatrix();
-    glTranslatef(0.0f, -0.32f, 0.0f);
-    glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-    gluCylinder(quad, 0.028f, 0.022f, 0.16f, 8, 3);
-    glPopMatrix();
-
+    // Handle caps
     glColor3f(0.65f, 0.67f, 0.72f);
-    glPushMatrix(); glTranslatef(0, -0.01f, 0); glRotatef(90, 1, 0, 0); gluDisk(quad, 0, 0.034f, 8, 1); glPopMatrix();
-    glPushMatrix(); glTranslatef(0, -0.32f, 0); glRotatef(-90, 1, 0, 0); gluDisk(quad, 0, 0.022f, 8, 1); glPopMatrix();
+    glPushMatrix(); glTranslatef(0, -0.01f, 0); glRotatef(90, 1, 0, 0);
+    gluDisk(quad, 0, 0.034f, 8, 1); glPopMatrix();
+    glPushMatrix(); glTranslatef(0, -0.32f, 0); glRotatef(-90, 1, 0, 0);
+    gluDisk(quad, 0, 0.022f, 8, 1); glPopMatrix();
 
-    glColor3f(0.90f, 0.92f, 0.97f);
-    float ringPositions[] = { -0.08f, -0.16f, -0.24f };
+    // Handle rings — silverSword texture
+    if (useSilverTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.90f, 0.92f, 0.97f);
+    }
+    float ringPos[] = { -0.08f, -0.16f, -0.24f };
     for (int b = 0; b < 3; b++) {
-        glPushMatrix();
-        glTranslatef(0.0f, ringPositions[b], 0.0f);
-        glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+        glPushMatrix(); glTranslatef(0, ringPos[b], 0); glRotatef(-90, 1, 0, 0);
         gluCylinder(quad, 0.036f, 0.036f, 0.011f, 8, 1);
         gluDisk(quad, 0, 0.036f, 8, 1);
         glTranslatef(0, 0, 0.011f); gluDisk(quad, 0, 0.036f, 8, 1);
         glPopMatrix();
     }
+    if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // =====================================================
-    // POMMEL: Small finned star disc
-    // =====================================================
-    glColor3f(0.82f, 0.84f, 0.90f);
-    glPushMatrix();
-    glTranslatef(0.0f, -0.32f, 0.0f);
-    glScalef(1.0f, 0.4f, 1.0f);
-    gluSphere(quad, 0.055f, 10, 8);
-    glPopMatrix();
+    // POMMEL — silverSword texture
+    if (useSilverTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texWhiteHandle);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.82f, 0.84f, 0.90f);
+    }
+    glPushMatrix(); glTranslatef(0, -0.32f, 0); glScalef(1, 0.4f, 1);
+    gluSphere(quad, 0.055f, 10, 8); glPopMatrix();
+    if (useSilverTex) glDisable(GL_TEXTURE_2D);
 
-    // Bottom needle tip
+    // Pommel needle tip — no texture
     glColor3f(0.86f, 0.88f, 0.94f);
-    glPushMatrix();
-    glTranslatef(0.0f, -0.32f, 0.0f);
-    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-    gluCylinder(quad, 0.014f, 0.001f, 0.12f, 8, 2);
-    glPopMatrix();
+    glPushMatrix(); glTranslatef(0, -0.32f, 0); glRotatef(90, 1, 0, 0);
+    gluCylinder(quad, 0.014f, 0.001f, 0.12f, 8, 2); glPopMatrix();
 
     glPopMatrix();
 }
@@ -2774,10 +3125,19 @@ void drawLeg(float xPos, float mirror, float kneeAngle)
     glPushMatrix();
     glTranslatef(xPos, 1.85f, 0.0f);
 
+    bool usePantsTex = (texMode == 0 && texPants != 0);
+
     // =====================================================
-    //  THIGH  (hip y=0 down to y=-0.70)
+    //  THIGH
     // =====================================================
-    glColor3f(0.12f, 0.12f, 0.18f);
+    if (usePantsTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texPants);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.12f, 0.12f, 0.18f);
+    }
     glPushMatrix();
     glTranslatef(0.0f, -0.7f, 0.01f);
     glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
@@ -2785,16 +3145,25 @@ void drawLeg(float xPos, float mirror, float kneeAngle)
     gluDisk(quad, 0, 0.108f, 12, 1);
     glTranslatef(0, 0, 0.70f); gluDisk(quad, 0, 0.090f, 12, 1);
     glPopMatrix();
+    if (usePantsTex) glDisable(GL_TEXTURE_2D);
 
     // =====================================================
-    //  KNEE JOINT  (at y=-0.70)
+    //  KNEE JOINT
     // =====================================================
+    if (usePantsTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texPants);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.18f, 0.20f, 0.28f);
+    }
     glPushMatrix();
     glTranslatef(0.0f, -0.70f, 0.02f);
-    glColor3f(0.18f, 0.20f, 0.28f);
     glScalef(1.0f, 0.82f, 1.0f);
     gluSphere(quad, 0.12f, 12, 10);
     glPopMatrix();
+    if (usePantsTex) glDisable(GL_TEXTURE_2D);
 
     // =====================================================
     // ---KNEE PIVOT---
@@ -2812,9 +3181,17 @@ void drawLeg(float xPos, float mirror, float kneeAngle)
     //  CALF / SHIN  (knee y=-0.74 down to ankle y=-1.49)
     //  Length = 0.75 units
     // =====================================================
+    if (usePantsTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texPants);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.12f, 0.12f, 0.18f);
+    }
     glPushMatrix();
     glTranslatef(0.0f, -1.3f, 0.01f);
-    glRotatef(1.5f, 1.0f, 0.0f, 0.0f);  // very slight forward lean
+    glRotatef(1.5f, 1.0f, 0.0f, 0.0f);
     glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
     glColor3f(0.12f, 0.12f, 0.18f);
     gluCylinder(quad, 0.085f, 0.115f, 0.75f, 12, 5);
@@ -2822,27 +3199,37 @@ void drawLeg(float xPos, float mirror, float kneeAngle)
     glTranslatef(0, 0, 0.75f);
     gluDisk(quad, 0, 0.072f, 12, 1);
     glPopMatrix();
-
-    //// Calf muscle bulge (back of shin - gives leg shape)
-    //glColor3f(0.14f, 0.14f, 0.20f);
-    //glPushMatrix();
-    //glTranslatef(0.0f, -0.9f, -0.03f);  // behind shin
-    //glScalef(0.8f, 1.0f, 0.6f);
-    //gluSphere(quad, 0.088f, 10, 8);
-    //glPopMatrix();
+    if (usePantsTex) glDisable(GL_TEXTURE_2D);
 
     // =====================================================
-    //  ANKLE  (at y=-1.50)
+    //  ANKLE
     // =====================================================
+    if (usePantsTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texPants);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.14f, 0.16f, 0.24f);
+    }
     glPushMatrix();
     glTranslatef(0.0f, -1.2f, 0.015f);
-    glColor3f(0.14f, 0.16f, 0.24f);
     glScalef(1.0f, 0.72f, 1.0f);
     gluSphere(quad, 0.085f, 12, 8);
     glPopMatrix();
+    if (usePantsTex) glDisable(GL_TEXTURE_2D);
 
-    // Gold ankle trim band
-    glColor3f(0.78f, 0.62f, 0.22f);
+    // Gold ankle trim band (no texture — always gold)
+    // Gold ankle trim band — goldSword texture
+    bool useGoldTex = (texMode == 0 && texGoldSword != 0);
+    if (useGoldTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texGoldSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.78f, 0.62f, 0.22f);
+    }
     glPushMatrix();
     glTranslatef(0.0f, -1.2f, 0.015f);
     glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
@@ -2851,8 +3238,17 @@ void drawLeg(float xPos, float mirror, float kneeAngle)
     glTranslatef(0, 0, 0.026f);
     gluDisk(quad, 0, 0.095f, 12, 1);
     glPopMatrix();
+    if (useGoldTex) glDisable(GL_TEXTURE_2D);
 
-    // Thin second gold ring above
+    // Thin second gold ring — goldSword texture
+    if (useGoldTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texGoldSword);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.78f, 0.62f, 0.22f);
+    }
     glPushMatrix();
     glTranslatef(0.0f, -1.18f, 0.015f);
     glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
@@ -2861,250 +3257,245 @@ void drawLeg(float xPos, float mirror, float kneeAngle)
     glTranslatef(0, 0, 0.013f);
     gluDisk(quad, 0, 0.090f, 12, 1);
     glPopMatrix();
+    if (useGoldTex) glDisable(GL_TEXTURE_2D);
 
     glPopMatrix(); // end leg
-
 }
-// ================================================
-//  BOOT - Chunky tall Wuxia boot (left or right)
-//  Call twice: once for left leg, once for right
-//  mirror = -1 for left, +1 for right
-// ================================================
-// ================================================
-//  BOOT built from explicit QUADS + faces
-//  mirror = -1.0f LEFT,  +1.0f RIGHT
-// ================================================
+
 void drawBoot(float mirror)
 {
     glPushMatrix();
     glTranslatef(mirror * 0.14f, 0.0f, 0.0f);
     if (mirror < 0.0f) glScalef(-1.0f, 1.0f, 1.0f);
 
-    glColor3f(0.20f, 0.21f, 0.27f);
+    bool useBootTex = (texMode == 0 && texBoot != 0);
 
     // =============================================
-    //  SHAPE 1: SOLE — flat quad slab (bottom box)
+    //  SHAPE 1: SOLE — no texture, kept very dark
     // =============================================
-    //
-    float soleW = 0.115f;   // half width  X
-    float soleF = 0.30f;   // front reach Z
-    float soleB = 0.090f;   // back  reach Z
-    float soleY0 = 0.010f;   // bottom Y
-    float soleY1 = 0.040f;   // top    Y
+    float soleW = 0.115f;
+    float soleF = 0.30f;
+    float soleB = 0.090f;
+    float soleY0 = 0.010f;
+    float soleY1 = 0.040f;
 
-    glColor3f(0.13f, 0.13f, 0.18f);
+    glColor3f(0.10f, 0.10f, 0.14f); // sole always dark, no texture
     glBegin(GL_QUADS);
-    // Bottom
     glNormal3f(0, -1, 0);
-    glVertex3f(-soleW, soleY0, -soleB);
-    glVertex3f(soleW, soleY0, -soleB);
-    glVertex3f(soleW, soleY0, soleF);
-    glVertex3f(-soleW, soleY0, soleF);
-    // Top
+    glVertex3f(-soleW, soleY0, -soleB); glVertex3f(soleW, soleY0, -soleB);
+    glVertex3f(soleW, soleY0, soleF);   glVertex3f(-soleW, soleY0, soleF);
+
     glNormal3f(0, 1, 0);
-    glVertex3f(-soleW, soleY1, -soleB);
-    glVertex3f(-soleW, soleY1, soleF);
-    glVertex3f(soleW, soleY1, soleF);
-    glVertex3f(soleW, soleY1, -soleB);
-    // Back
+    glVertex3f(-soleW, soleY1, -soleB); glVertex3f(-soleW, soleY1, soleF);
+    glVertex3f(soleW, soleY1, soleF);   glVertex3f(soleW, soleY1, -soleB);
+
     glNormal3f(0, 0, -1);
-    glVertex3f(-soleW, soleY0, -soleB);
-    glVertex3f(-soleW, soleY1, -soleB);
-    glVertex3f(soleW, soleY1, -soleB);
-    glVertex3f(soleW, soleY0, -soleB);
-    // Left
+    glVertex3f(-soleW, soleY0, -soleB); glVertex3f(-soleW, soleY1, -soleB);
+    glVertex3f(soleW, soleY1, -soleB);  glVertex3f(soleW, soleY0, -soleB);
+
     glNormal3f(-1, 0, 0);
-    glVertex3f(-soleW, soleY0, -soleB);
-    glVertex3f(-soleW, soleY0, soleF);
-    glVertex3f(-soleW, soleY1, soleF);
-    glVertex3f(-soleW, soleY1, -soleB);
-    // Right
+    glVertex3f(-soleW, soleY0, -soleB); glVertex3f(-soleW, soleY0, soleF);
+    glVertex3f(-soleW, soleY1, soleF);  glVertex3f(-soleW, soleY1, -soleB);
+
     glNormal3f(1, 0, 0);
-    glVertex3f(soleW, soleY0, -soleB);
-    glVertex3f(soleW, soleY1, -soleB);
-    glVertex3f(soleW, soleY1, soleF);
-    glVertex3f(soleW, soleY0, soleF);
-    // Front
+    glVertex3f(soleW, soleY0, -soleB); glVertex3f(soleW, soleY1, -soleB);
+    glVertex3f(soleW, soleY1, soleF);  glVertex3f(soleW, soleY0, soleF);
+
     glNormal3f(0, 0, 1);
-    glVertex3f(-soleW, soleY0, soleF);
-    glVertex3f(soleW, soleY0, soleF);
-    glVertex3f(soleW, soleY1, soleF);
-    glVertex3f(-soleW, soleY1, soleF);
+    glVertex3f(-soleW, soleY0, soleF); glVertex3f(soleW, soleY0, soleF);
+    glVertex3f(soleW, soleY1, soleF);  glVertex3f(-soleW, soleY1, soleF);
     glEnd();
 
     // =============================================
-    //  SHAPE 2: SHAFT — tall quad box (the leg tube)
+    //  SHAPE 2: SHAFT — boot texture
     // =============================================
+    float shW = 0.098f;
+    float shD = 0.088f;
+    float shY0 = soleY1;
+    float shY1 = shY0 + 0.560f;
 
-    float shW = 0.098f;   // shaft half-width  X
-    float shD = 0.088f;   // shaft half-depth  Z
-    float shY0 = soleY1;   // shaft bottom = sole top
-    float shY1 = shY0 + 0.560f; // shaft top
-
-    glColor3f(0.22f, 0.23f, 0.29f);
+    if (useBootTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texBoot);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.22f, 0.23f, 0.29f);
+    }
     glBegin(GL_QUADS);
     // Back
     glNormal3f(0, 0, -1);
-    glVertex3f(-shW, shY0, -shD);
-    glVertex3f(-shW, shY1, -shD);
-    glVertex3f(shW, shY1, -shD);
-    glVertex3f(shW, shY0, -shD);
+    glTexCoord2f(0, 0); glVertex3f(-shW, shY0, -shD);
+    glTexCoord2f(0, 1); glVertex3f(-shW, shY1, -shD);
+    glTexCoord2f(1, 1); glVertex3f(shW, shY1, -shD);
+    glTexCoord2f(1, 0); glVertex3f(shW, shY0, -shD);
     // Front
     glNormal3f(0, 0, 1);
-    glVertex3f(-shW, shY0, shD);
-    glVertex3f(shW, shY0, shD);
-    glVertex3f(shW, shY1, shD);
-    glVertex3f(-shW, shY1, shD);
+    glTexCoord2f(0, 0); glVertex3f(-shW, shY0, shD);
+    glTexCoord2f(1, 0); glVertex3f(shW, shY0, shD);
+    glTexCoord2f(1, 1); glVertex3f(shW, shY1, shD);
+    glTexCoord2f(0, 1); glVertex3f(-shW, shY1, shD);
     // Left
     glNormal3f(-1, 0, 0);
-    glVertex3f(-shW, shY0, -shD);
-    glVertex3f(-shW, shY0, shD);
-    glVertex3f(-shW, shY1, shD);
-    glVertex3f(-shW, shY1, -shD);
+    glTexCoord2f(0, 0); glVertex3f(-shW, shY0, -shD);
+    glTexCoord2f(1, 0); glVertex3f(-shW, shY0, shD);
+    glTexCoord2f(1, 1); glVertex3f(-shW, shY1, shD);
+    glTexCoord2f(0, 1); glVertex3f(-shW, shY1, -shD);
     // Right
     glNormal3f(1, 0, 0);
-    glVertex3f(shW, shY0, -shD);
-    glVertex3f(shW, shY1, -shD);
-    glVertex3f(shW, shY1, shD);
-    glVertex3f(shW, shY0, shD);
+    glTexCoord2f(0, 0); glVertex3f(shW, shY0, -shD);
+    glTexCoord2f(0, 1); glVertex3f(shW, shY1, -shD);
+    glTexCoord2f(1, 1); glVertex3f(shW, shY1, shD);
+    glTexCoord2f(1, 0); glVertex3f(shW, shY0, shD);
     glEnd();
-
+    if (useBootTex) glDisable(GL_TEXTURE_2D);
 
     // =============================================
-    //  SHAPE 3: TRIANGLE WEDGE — foot transition
-    
-    // --- Variables ---
-    float sW = 0.5f;     // shW -> sW (Shaft width)
-    float sY0 = 1.0f;    // shY0 -> sY0 (Ankle height)
-    float sD = 0.5f;     // shD -> sD (Ankle depth)
+    //  SHAPE 3: TRIANGLE WEDGE — boot texture
+    // =============================================
+    float sW = 0.5f;
+    float sY0 = 1.0f;
+    float sD = 0.5f;
+    float solW = 0.7f;
+    float solY1 = 0.0f;
+    float solB = 0.6f;
+    float solF = 1.5f;
 
-    float solW = 0.7f;   // soleW -> solW (Sole width)
-    float solY1 = 0.0f;  // soleY1 -> solY1 (Ground height)
-    float solB = 0.6f;   // soleB -> solB (Heel back)
-    float solF = 1.5f;   // soleF -> solF (Toe front)
-
-    // 1. Calculate the dimensions
-    float sW_total = sW * 2.0f;  
-    float sH_total = 0.560f;  
-    float sD_total = sD * 2.0f;           
+    float sW_total = sW * 2.0f;
+    float sH_total = 0.560f;
+    float sD_total = sD * 2.0f;
     float centerY = sY0 + (sH_total * 0.5f);
 
-    glColor3f(0.22f, 0.23f, 0.29f);
+    // Box part of wedge
+    if (useBootTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texBoot);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.22f, 0.23f, 0.29f);
+    }
     glPushMatrix();
-    // Move the box into position
-    glTranslatef(0.0f, centerY-1.2, 0.2f);
-    glScalef(0.15, 0.13, 0.19);
-    drawBox(sW_total+0.6, sH_total, sD_total);
-
+    glTranslatef(0.0f, centerY - 1.2f, 0.2f);
+    glScalef(0.15f, 0.13f, 0.19f);
+    drawBox(sW_total + 0.6f, sH_total, sD_total);
     glPopMatrix();
 
-    glColor3f(0.20f, 0.21f, 0.27f);
+    // Triangle wedge
+    if (!useBootTex) glColor3f(0.20f, 0.21f, 0.27f);
     glPushMatrix();
-    glScalef(0.165,0.15,0.18);
-    glTranslatef(0.0,0.65,0.11);
+    glScalef(0.165f, 0.15f, 0.18f);
+    glTranslatef(0.0f, 0.65f, 0.11f);
     {
-        // --- Vertex Definitions ---
-        // Top points (Ankle area)
-        float AL[3] = { -sW,  sY0,  -sD };    // Back-Left
-        float AR[3] = { sW,  sY0,  -sD };    // Back-Right
-        float AF[3] = { sW,  sY0,   sD };    // Front-Right
-        float AFL[3] = { -sW,  sY0,   sD };    // Front-Left
+        float AL[3] = { -sW,  sY0, -sD };
+        float AR[3] = { sW,  sY0, -sD };
+        float AF[3] = { sW,  sY0,  sD };
+        float AFL[3] = { -sW,  sY0,  sD };
+        float CL[3] = { -solW, solY1, -solB };
+        float CR[3] = { solW, solY1, -solB };
+        float DL[3] = { -solW, solY1,  solF };
+        float DR[3] = { solW, solY1,  solF };
 
-        // Bottom points (Sole area)
-        float CL[3] = { -solW, solY1, -solB }; // Heel-Left
-        float CR[3] = { solW, solY1, -solB }; // Heel-Right
-        float DL[3] = { -solW, solY1,  solF }; // Toe-Left
-        float DR[3] = { solW, solY1,  solF }; // Toe-Right
-
-        // 1. SIDE TRIANGLES (Creates the wedge profile)
         glBegin(GL_TRIANGLES);
-        // LEFT Side
-        glNormal3f(-1.0f, 0.0f, 0.0f);
-        glVertex3fv(AFL);
-        glVertex3fv(CL);
-        glVertex3fv(DL);
+        glNormal3f(-1, 0, 0);
+        glTexCoord2f(0, 0); glVertex3fv(AFL);
+        glTexCoord2f(0, 1); glVertex3fv(CL);
+        glTexCoord2f(1, 0); glVertex3fv(DL);
 
-        // RIGHT Side
-        glNormal3f(1.0f, 0.0f, 0.0f);
-        glVertex3fv(AF);
-        glVertex3fv(DR);
-        glVertex3fv(CR);
+        glNormal3f(1, 0, 0);
+        glTexCoord2f(0, 0); glVertex3fv(AF);
+        glTexCoord2f(1, 0); glVertex3fv(DR);
+        glTexCoord2f(0, 1); glVertex3fv(CR);
         glEnd();
 
-        // 2. QUAD FACES (Closes the shape)
         glBegin(GL_QUADS);
-        // BACK FACE (Heel)
-        glNormal3f(0.0f, 0.0f, -1.0f);
-        glVertex3fv(CL); glVertex3fv(CR);
-        glVertex3fv(AR); glVertex3fv(AL);
+        glNormal3f(0, 0, -1);
+        glTexCoord2f(0, 0); glVertex3fv(CL);
+        glTexCoord2f(1, 0); glVertex3fv(CR);
+        glTexCoord2f(1, 1); glVertex3fv(AR);
+        glTexCoord2f(0, 1); glVertex3fv(AL);
 
-        // TOP FACE (Ankle connection)
-        glNormal3f(0.0f, 1.0f, 0.0f);
-        glVertex3fv(AL); glVertex3fv(AR);
-        glVertex3fv(AF); glVertex3fv(AFL);
+        glNormal3f(0, 1, 0);
+        glTexCoord2f(0, 0); glVertex3fv(AL);
+        glTexCoord2f(1, 0); glVertex3fv(AR);
+        glTexCoord2f(1, 1); glVertex3fv(AF);
+        glTexCoord2f(0, 1); glVertex3fv(AFL);
 
-        // SLOPE FACE (The top "triangle" surface of the foot)
-        glNormal3f(0.0f, 0.707f, 0.707f);
-        glVertex3fv(AFL); glVertex3fv(AF);
-        glVertex3fv(DR);  glVertex3fv(DL);
+        glNormal3f(0, 0.707f, 0.707f);
+        glTexCoord2f(0, 1); glVertex3fv(AFL);
+        glTexCoord2f(1, 1); glVertex3fv(AF);
+        glTexCoord2f(1, 0); glVertex3fv(DR);
+        glTexCoord2f(0, 0); glVertex3fv(DL);
 
-        // BOTTOM FACE (The Sole)
-        glNormal3f(0.0f, -1.0f, 0.0f);
-        glVertex3fv(CL); glVertex3fv(DL);
-        glVertex3fv(DR); glVertex3fv(CR);
+        glNormal3f(0, -1, 0);
+        glTexCoord2f(0, 0); glVertex3fv(CL);
+        glTexCoord2f(1, 0); glVertex3fv(DL);
+        glTexCoord2f(1, 1); glVertex3fv(DR);
+        glTexCoord2f(0, 1); glVertex3fv(CR);
         glEnd();
     }
     glPopMatrix();
-    
+    if (useBootTex) glDisable(GL_TEXTURE_2D);
 
     // =============================================
-    //  SHAPE 4: HALF SPHERE — rounded toe cap
-    //  Sits at the front tip of the sole
+    //  SHAPE 4: HALF SPHERE toe cap — boot texture
     // =============================================
-    glColor3f(0.20f, 0.21f, 0.27f);
+    if (useBootTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texBoot);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.20f, 0.21f, 0.27f);
+    }
     {
         int   slices = 16;
         int   stacks = 8;
-        float toeR = 0.115f;   // radius of the half dome
+        float toeR = 0.115f;
 
         glPushMatrix();
-        glTranslatef(0.0f, soleY1-0.03, soleF);   // position at toe front
-        glScalef(1.0f, 1.0f, 0.65f);        // flatten: wide, low, shallow
+        glTranslatef(0.0f, soleY1 - 0.03f, soleF);
+        glScalef(1.0f, 1.0f, 0.65f);
 
-        // Draw only the front hemisphere (Z > 0 half)
         for (int j = 0; j < stacks; j++)
         {
-            float phi0 = (float)j / stacks * PI * 0.5f;  // 0 to PI/2
+            float phi0 = (float)j / stacks * PI * 0.5f;
             float phi1 = (float)(j + 1) / stacks * PI * 0.5f;
 
             glBegin(GL_QUAD_STRIP);
             for (int i = 0; i <= slices; i++)
             {
-                float theta = (float)i / slices * PI; // half circle: -X to +X
+                float theta = (float)i / slices * PI;
 
                 float x0 = sinf(phi0) * cosf(theta);
                 float y0 = cosf(phi0);
                 float z0 = sinf(phi0) * sinf(theta);
-
                 float x1 = sinf(phi1) * cosf(theta);
                 float y1 = cosf(phi1);
                 float z1 = sinf(phi1) * sinf(theta);
 
+                // UV: wrap theta around X, phi down Y
+                float u = (float)i / slices;
+                float v0 = (float)j / stacks;
+                float v1 = (float)(j + 1) / stacks;
+
                 glNormal3f(x0, y0, z0);
+                glTexCoord2f(u, v0);
                 glVertex3f(x0 * toeR, y0 * toeR, z0 * toeR);
                 glNormal3f(x1, y1, z1);
+                glTexCoord2f(u, v1);
                 glVertex3f(x1 * toeR, y1 * toeR, z1 * toeR);
             }
             glEnd();
         }
 
-        // Flat disc to close the base of the half sphere
-        glColor3f(0.18f, 0.19f, 0.25f);
+        // Closing disc — dark sole color, no texture
+        if (useBootTex) glDisable(GL_TEXTURE_2D);
+        glColor3f(0.10f, 0.10f, 0.14f);
         glBegin(GL_TRIANGLE_FAN);
         glNormal3f(0, -1, 0);
-        glVertex3f(0, 0, 0);  // centre
-        for (int i = 0; i <= slices; i++)
-        {
+        glVertex3f(0, 0, 0);
+        for (int i = 0; i <= slices; i++) {
             float theta = (float)i / slices * PI;
             glVertex3f(cosf(theta) * toeR, 0, sinf(theta) * toeR);
         }
@@ -3794,6 +4185,22 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow)
     texScale = loadBMP("Assets/scale.bmp");
     texJewelry = loadBMP("Assets/jewelry.bmp");
     texSkin = loadBMP("Assets/skin.bmp");
+    texWhiteSword = loadBMP("Assets/whiteSword.bmp");
+    texWhiteHandle = loadBMP("Assets/whiteSwordHandle.bmp");
+    texRedSword = loadBMP("Assets/redSword.bmp");
+    texRedHandle = loadBMP("Assets/redSwordHandle.bmp");
+    texBlueSword = loadBMP("Assets/blueSword.bmp");
+    texSeaSword = loadBMP("Assets/seaSword.bmp");
+    texLightBlueSword = loadBMP("Assets/lightBlueSword.bmp");
+    texBlueHandle = loadBMP("Assets/blueSwordHandle.bmp");
+    texGreenSword = loadBMP("Assets/greenSword.bmp");
+    texGreenHandle = loadBMP("Assets/greenSwordHandle.bmp");
+    texDarkGreenSword = loadBMP("Assets/darkGreenSword.bmp");
+    texSilverSword = loadBMP("Assets/silverSword.bmp");
+    texGoldSword = loadBMP("Assets/goldSword.bmp");
+
+    texPants = loadBMP("Assets/pants.bmp");
+    texBoot = loadBMP("Assets/boot.bmp");
     glDisable(GL_TEXTURE_2D);
 
     setLighting();
@@ -3822,6 +4229,21 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow)
     // Cleanup
     if (texRobe)   glDeleteTextures(1, &texRobe);
     if (texArmour) glDeleteTextures(1, &texArmour);
+    glDeleteTextures(1, &texWhiteSword);
+    glDeleteTextures(1, &texWhiteHandle);
+    glDeleteTextures(1, &texRedSword);
+    glDeleteTextures(1, &texRedHandle);
+    glDeleteTextures(1, &texGoldSword);
+    glDeleteTextures(1, &texBlueSword);
+    glDeleteTextures(1, &texSeaSword);
+    glDeleteTextures(1, &texBlueHandle);
+    glDeleteTextures(1, &texLightBlueSword);
+    glDeleteTextures(1, &texGreenSword);
+    glDeleteTextures(1, &texDarkGreenSword);
+    glDeleteTextures(1, &texSilverSword);
+    glDeleteTextures(1, &texGreenHandle);
+    glDeleteTextures(1, &texPants);
+    glDeleteTextures(1, &texBoot);
     gluDeleteQuadric(quad);
     wglMakeCurrent(NULL, NULL);
     wglDeleteContext(hglrc);
