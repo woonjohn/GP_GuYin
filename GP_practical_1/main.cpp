@@ -46,7 +46,7 @@ int   lastMouseX = 0;
 int   lastMouseY = 0;
 
 // ============================================================
-//  Character pose
+//  Character pose + animation
 // ============================================================
 float armAngle = 0.0f;    // right arm  (Arrow Up/Down)
 float torsoAngle = 0.0f;    // torso yaw  (Arrow Left/Right)
@@ -55,6 +55,8 @@ float charZ = 0.0f;         // Character Z Position
 float charFacing = 0.0f;    // Direction of Character Facing
 float walkTimer = 0.0f;     // Drives the forward/backward sine wave
 float walkBlend = 0.0f;     // Smoothly transitions from standing to walking
+bool isSprinting = false;
+float sprintLean = 0.0f;
 
 // ============================================================
 //  Animation
@@ -77,6 +79,15 @@ bool  lightOn = true;
 // Sword
 // ==================
 float bobAngle = 0.0f;
+
+// ============================================================
+//  Attack animation state
+// ============================================================
+int   attackPhase = 0;      // which sword attacks next (0=right, 1=left)
+float attackWindUp = 0.0f;   // 0->1: arm raises + sword moves to front
+float attackStab = 0.0f;   // 0->1->0: sword thrusts forward and returns
+bool  attackWindingUp = false;  // true during wind-up phase
+bool  attackStabbing = false;  // true during stab phase
 
 // ============================================================
 //  Texture  (Practical 7)
@@ -404,17 +415,71 @@ void applySwordTransform(float bobAngle, float side)
 {
     float bobY = sinf(bobAngle * PI / 180.0f) * 0.28f;
 
-    glTranslatef(
-        -side * 0.60f, 
-        3.0f + bobY/2,
-        0.30f
-    );
+    // 1. Figure out if THIS specific sword is the one attacking
+    int s = (side > 0.0f) ? 0 : 1;
+    bool isAttackingSword = attackOn && ((attackPhase == 0 && s == 0) || (attackPhase == 1 && s == 1));
 
-    // Lean: still outward from center (keep positive side here)
-    glRotatef(side * 18.0f, 0.0f, 0.0f, 1.0f);
+    if (isAttackingSword)
+    {
+        // Smoothly map the wind-up phase
+        float tPull = attackWindUp * attackWindUp * (3.0f - 2.0f * attackWindUp);
+        float stabProgress = attackStab;
 
-    glRotatef(180.0f, 0.0f, 0.0f, 1.0f);
-    glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
+        // --- ANIMATION POSITIONS ---
+        // 1. Idle rest position (Start)
+        float idleX = -side * 1.3f;
+        float idleY = 3.0f + bobY / 2;
+        float idleZ = -0.6f;
+
+        // 2. Ready position (Winds backwards and slightly up)
+        float readyX = -side * 1.3f;
+        float readyY = 3.80f;
+        float readyZ = -1.50f; // Pulls back behind the character
+
+        // 3. Stab target (Thrust towards the front)
+        float stabX = 0.0f;       // Centers on the chest
+        float stabY = 2.60f;      // Lowers to stab height
+        float stabZ = 2.50f;      // Thrusts far forward
+
+        // Interpolate the positions
+        float cx = idleX + (readyX - idleX) * tPull + (stabX - readyX) * stabProgress;
+        float cy = idleY + (readyY - idleY) * tPull + (stabY - readyY) * stabProgress;
+        float cz = idleZ + (readyZ - idleZ) * tPull + (stabZ - readyZ) * stabProgress;
+
+        glTranslatef(cx, cy, cz);
+
+        // --- ANIMATION ROTATIONS ---
+        // Pitch: idle=15 (tip down), ready=-60 (tip pointing up/back), stab=-60
+        float idlePitch = 15.0f;
+        float readyPitch = -60.0f;
+        float stabPitch = -60.0f;
+        float pitch = idlePitch + (readyPitch - idlePitch) * tPull + (stabPitch - readyPitch) * stabProgress;
+
+        // Yaw: Twist outward during windup, snap to center on stab
+        float idleYaw = side * 18.0f;
+        float readyYaw = side * 40.0f;
+        float stabYaw = side * -5.0f;
+        float yaw = idleYaw + (readyYaw - idleYaw) * tPull + (stabYaw - readyYaw) * stabProgress;
+
+        // Apply rotations in correct order
+        glRotatef(yaw, 0.0f, 1.0f, 0.0f);
+        glRotatef(pitch, 1.0f, 0.0f, 0.0f);
+        glRotatef(180.0f, 0.0f, 0.0f, 1.0f); // Base flip so tip points down
+    }
+    else
+    {
+        // Non-attacking sword: push it backwards out of the way if an attack is happening
+        float pushBackZ = attackOn ? -1.0f : 0.0f;
+
+        glTranslatef(
+            -side * 1.3f,
+            3.0f + bobY / 2,
+            -0.6f
+        );
+        glRotatef(side * 18.0f, 0.0f, 0.0f, 1.0f);
+        glRotatef(180.0f, 0.0f, 0.0f, 1.0f);
+        glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
+    }
 }
 
 // ============================================================
@@ -1330,13 +1395,6 @@ void drawWindSword(float bobAngle, float side)
     glPopMatrix();
 }
 
-// ============================================================
-//  drawSword  -  Dispatcher (same interface as before)
-//    robeColour 0 = white  -> Wind sword
-//    robeColour 1 = red    -> Fire sword
-//    robeColour 2 = green  -> Nature sword
-//    robeColour 3 = blue   -> Water sword
-// ============================================================
 void drawSwords(float bobAngle)
 {
     switch (robeColour)
@@ -1734,11 +1792,17 @@ void drawArm(float shoulderAngle, float mirror)
     glPushMatrix();
     glScalef(0.7f, 1.0f, 1.05f);
     glTranslatef(0.0f, -0.30f, 0.0f);
-    glRotatef(-15.0f, 1.0f, 0.0f, 0.0f);
+
+    // During Naruto sprint: straighten the elbow completely
+    // Normal: -15 degrees (slight natural bend)
+    // Sprint:  +20 degrees (arm fully extended backward)
+    float elbowAngle = -15.0f;
+    if (isSprinting && walkBlend > 0.0f)
+        elbowAngle = 20.0f * walkBlend;  // smoothly straightens as sprint kicks in
+
+    glRotatef(elbowAngle, 1.0f, 0.0f, 0.0f);
     glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-
     drawGauntlet(0.08f, 0.065f, 0.40f, mirror);
-
     glPopMatrix(); // End lower arm
 
     // 5. Hand / Wrist
@@ -2647,6 +2711,20 @@ void drawTorso()
         glRotatef(sinf(idleTimer * 0.7f) * 1.5f, 0.0f, 0.0f, 1.0f);
     }
 
+    // Walking Billow and bouncing animation
+    if (walkBlend > 0.0f) {
+        // During sprint: robe is lifted much more to match torso and legs
+        float baseWind = isSprinting ? 55.0f : 15.0f;  // sprint lifts robe hard
+        float windResistance = -baseWind * walkBlend;
+
+        // Step Bounce: amplified during sprint so robe flaps dramatically
+        float bounceAmt = isSprinting ? 12.0f : 2.5f;
+        float stepBounce = sinf(walkTimer * 2.0f) * bounceAmt * walkBlend;
+
+        // Apply the tilt on the X-axis to lift it away from his back legs
+        glRotatef(-(windResistance + stepBounce), 1.0f, 0.0f, 0.0f);
+    }
+
     glScalef(1.0f, 1.0f, 0.50f);
     drawOpenRobe(0.29f, 0.55f, 1.40f);
     drawRobeBackTrim(0.29f, 0.55f, 1.40f);
@@ -2655,7 +2733,7 @@ void drawTorso()
 
     // 7. Front "Apron" (The overlapping scale armor flap)
     glPushMatrix();
-    glTranslatef(0.0f, 2.28f, 0.08f);   // Front edge of belt
+    glTranslatef(0.0f, 2.28f, 0.09f);   // Front edge of belt
     glRotatef(-5.0f, 1.0f, 0.0f, 0.0f); // Very slight forward tilt over the legs
     glTranslatef(0.0f, -0.4f, 0.0f);
 
@@ -2685,13 +2763,13 @@ void drawTorso()
 
     glPopMatrix();
 
-    glPopMatrix();
+    glPopMatrix(); //end of torso
 }
 
 // ============================================================
 //  Draw one complete leg + boot  
 // ============================================================
-void drawLeg(float xPos, float mirror)
+void drawLeg(float xPos, float mirror, float kneeAngle)
 {
     glPushMatrix();
     glTranslatef(xPos, 1.85f, 0.0f);
@@ -2703,7 +2781,7 @@ void drawLeg(float xPos, float mirror)
     glPushMatrix();
     glTranslatef(0.0f, -0.7f, 0.01f);
     glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-    gluCylinder(quad, 0.108f, 0.090f, 0.70f, 12, 5);
+    gluCylinder(quad, 0.15f, 0.12f, 0.70f, 12, 5);
     gluDisk(quad, 0, 0.108f, 12, 1);
     glTranslatef(0, 0, 0.70f); gluDisk(quad, 0, 0.090f, 12, 1);
     glPopMatrix();
@@ -2715,21 +2793,34 @@ void drawLeg(float xPos, float mirror)
     glTranslatef(0.0f, -0.70f, 0.02f);
     glColor3f(0.18f, 0.20f, 0.28f);
     glScalef(1.0f, 0.82f, 1.0f);
-    gluSphere(quad, 0.094f, 12, 10);
+    gluSphere(quad, 0.12f, 12, 10);
     glPopMatrix();
 
     // =====================================================
+    // ---KNEE PIVOT---
+    // =====================================================
+    // Move down to the knee's exact Y position (-0.70f)
+    glTranslatef(0.0f, -0.70f, 0.0f);
+
+    // Bend the knee backward
+    glRotatef(kneeAngle, 1.0f, 0.0f, 0.0f);
+
+    // Move back up so the Calf coordinates still draw correctly
+    glTranslatef(0.0f, 0.70f, 0.0f);
+
+    // =====================================================
     //  CALF / SHIN  (knee y=-0.74 down to ankle y=-1.49)
-    //  Length = 0.75 units  -- this is the missing section!
+    //  Length = 0.75 units
     // =====================================================
     glPushMatrix();
     glTranslatef(0.0f, -1.3f, 0.01f);
     glRotatef(1.5f, 1.0f, 0.0f, 0.0f);  // very slight forward lean
     glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
     glColor3f(0.12f, 0.12f, 0.18f);
-    gluCylinder(quad, 0.072f, 0.09f, 0.75f, 12, 5);
+    gluCylinder(quad, 0.085f, 0.115f, 0.75f, 12, 5);
     gluDisk(quad, 0, 0.086f, 12, 1);
-    glTranslatef(0, 0, 0.75f); gluDisk(quad, 0, 0.072f, 12, 1);
+    glTranslatef(0, 0, 0.75f);
+    gluDisk(quad, 0, 0.072f, 12, 1);
     glPopMatrix();
 
     //// Calf muscle bulge (back of shin - gives leg shape)
@@ -2747,7 +2838,7 @@ void drawLeg(float xPos, float mirror)
     glTranslatef(0.0f, -1.2f, 0.015f);
     glColor3f(0.14f, 0.16f, 0.24f);
     glScalef(1.0f, 0.72f, 1.0f);
-    gluSphere(quad, 0.076f, 12, 8);
+    gluSphere(quad, 0.085f, 12, 8);
     glPopMatrix();
 
     // Gold ankle trim band
@@ -2755,18 +2846,20 @@ void drawLeg(float xPos, float mirror)
     glPushMatrix();
     glTranslatef(0.0f, -1.2f, 0.015f);
     glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-    gluCylinder(quad, 0.088f, 0.088f, 0.026f, 12, 1);
+    gluCylinder(quad, 0.095f, 0.095f, 0.026f, 12, 1);
     gluDisk(quad, 0, 0.088f, 12, 1);
-    glTranslatef(0, 0, 0.026f); gluDisk(quad, 0, 0.088f, 12, 1);
+    glTranslatef(0, 0, 0.026f);
+    gluDisk(quad, 0, 0.095f, 12, 1);
     glPopMatrix();
 
     // Thin second gold ring above
     glPushMatrix();
     glTranslatef(0.0f, -1.18f, 0.015f);
     glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-    gluCylinder(quad, 0.084f, 0.084f, 0.013f, 12, 1);
+    gluCylinder(quad, 0.090f, 0.090f, 0.013f, 12, 1);
     gluDisk(quad, 0, 0.084f, 12, 1);
-    glTranslatef(0, 0, 0.013f); gluDisk(quad, 0, 0.084f, 12, 1);
+    glTranslatef(0, 0, 0.013f);
+    gluDisk(quad, 0, 0.090f, 12, 1);
     glPopMatrix();
 
     glPopMatrix(); // end leg
@@ -3020,10 +3113,6 @@ void drawBoot(float mirror)
         glPopMatrix();
     }
 
-    
-
-
-
     glPopMatrix(); // end boot
 }
 // ============================================================
@@ -3041,53 +3130,85 @@ void drawCharacter()
 
     // Attack: right arm swings forward over ~60 frames then returns
     float attackArmOffset = 0.0f;
-    if (attackOn && attackTimer < PI)
-    {
-        attackArmOffset = sinf(attackTimer) * -75.0f;
-    }
 
     // ---- Root transform: Position + Facing + Idle bob + Torso rotation ----
     glPushMatrix();
-
     // 1. Move him to his actual world position
     glTranslatef(charX, idleBob, charZ);
-
     // 2. Rotate character to face the direction he is walking
     glRotatef(charFacing, 0.0f, 1.0f, 0.0f);
     
-    // 3. Torso Rotation
-    glRotatef(torsoAngle, 0.0f, 1.0f, 0.0f);
+    // NARUTO RUN LEAN: whole body tilts forward during sprint
+    // sprintLean smoothly transitions 0->35 degrees
+    glRotatef(sprintLean, 1.0f, 0.0f, 0.0f);
 
     // ================================================
-    //  LEGS
+    //  LEGS & BOOTS (Animated Merge)
     // ================================================
-    drawLeg(-0.14f, -1.0f);   // left leg
-    drawLeg(0.14f, 1.0f);   // right leg
+    float walkSwing = 0.0f;
+    if (walkBlend > 0.0f) {
+		// Naruto run: much higher knee lift, faster tempo, and more aggressive leg swing when sprinting
+        float swingAmt = isSprinting ? 45.0f : 15.0f;
+        walkSwing = sinf(walkTimer) * swingAmt * walkBlend;
+    }
 
-    // ================================================
-    //  BOOTS  (replaces old foot sphere + cone)
-    // ================================================
-    drawBoot(-1.0f);  // left boot
-    drawBoot(1.0f);  // right boot
+    for (int side = -1; side <= 1; side += 2)
+    {
+        // Calculate the Angles
+        float hipAngle = side * walkSwing;
+        float kneeAngle = 0.0f;
+
+        // This Cosine math ensures the knee only bends when the leg is moving forward
+        float kneeWave = (side == 1) ? -cosf(walkTimer) : cosf(walkTimer);
+        if (kneeWave > 0.0f) {
+            // Naruto run: much sharper knee bend (up to 90 degrees)
+            float kneeBend = isSprinting ? 90.0f : 50.0f;
+            kneeAngle = kneeWave * kneeBend * walkBlend;
+        }
+
+        glPushMatrix();
+        // HIP PIVOT
+        glTranslatef(side * 0.14f, 1.85f, 0.0f);
+        glRotatef(hipAngle, 1.0f, 0.0f, 0.0f);
+        glTranslatef(-side * 0.14f, -1.85f, 0.0f);
+
+        drawLeg(side * 0.14f, (float)side, kneeAngle);
+
+        // KNEE PIVOT FOR THE BOOT
+        // for boots to bend with knee
+        glTranslatef(side * 0.14f, 1.15f, 0.0f);
+        glRotatef(kneeAngle, 1.0f, 0.0f, 0.0f);
+        glTranslatef(-side * 0.14f, -1.15f, 0.0f);
+
+        glPushMatrix();
+        glScalef(0.8f, 0.8f, 0.8f);
+        glTranslatef(side * 0.03f, 0.08f, 0.01f);
+        drawBoot((float)side);
+        glPopMatrix();
+
+        glPopMatrix();
+    }
 
     // ================================================
     //  TORSO / BODY
     // ================================================
-    // Core body cylinder
+    
+    // Torso Rotation
+    glRotatef(torsoAngle, 0.0f, 1.0f, 0.0f);
+    // Core upper body
     drawTorso();
 
     // ================================================
-    //  ROBE PANELS  (Practical 7 - texture mapped)
+    //  ROBE PANELS
     //  texMode 0 = textured, 1 = colour only
     // ================================================
-    applyElementColour();
 
+    applyElementColour();
     bool useRobeTex = (texMode == 0 && texRobe != 0);
     if (useRobeTex)
     {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texRobe);
-        //glColor3f(1.0f, 1.0f, 1.0f); // white so texture shows true colour // OR remove glColor call if texture is GRAYSCALED, so color can override
     }
 
     if (useRobeTex) glDisable(GL_TEXTURE_2D);
@@ -3095,11 +3216,54 @@ void drawCharacter()
     // ================================================
     //  ARMS 
     // ================================================
-    // 
-    // Right arm: interactive + attack animation
-    drawArm(armAngle + attackArmOffset, 1.0f);
-    // Left arm: mirrored, slight default drape
-    drawArm(armAngle + attackArmOffset, -1.0f);
+    
+    // Arms swing in the opposite direction of the legs
+    float rightArmSwing = 0.0f;
+    float leftArmSwing = 0.0f;
+
+    // Attack pose overrides walk swing
+    float raiseArm = 0.0f;   // arm that raises up (pointing to sky)
+    float sideArm = 0.0f;   // arm that extends sideways
+
+    if (attackOn)
+    {
+        // Smooth ease-in using smoothstep on attackWindUp
+        float t = attackWindUp * attackWindUp * (3.0f - 2.0f * attackWindUp);
+
+        // Raised arm: rotates backward/upward (negative X = arm goes up in front)
+        raiseArm = -110.0f * t;   // -110 degrees = arm fully raised, hand pointing up
+
+        // Side arm: rotates outward on Z in drawArm via the mirror flare,
+        // we add extra X rotation here to push it out and slightly back
+        sideArm = 30.0f * t;    // positive = arm drops/extends outward
+    }
+
+    if (isSprinting && walkBlend > 0.0f)
+    {
+        // Naruto arms: both arms trail back
+        // Base angle is large positive (pointing backward = +X rotation on shoulder)
+        // Small swing oscillation added on top so they're not completely frozen
+        float sprintSwing = sinf(walkTimer) * 8.0f * walkBlend;  // tiny oscillation
+        float trailAngle = 70.0f * walkBlend;  // arms pulled back 70 degrees
+
+        // Right arm trails back, left arm trails back, small alternating oscillation
+        rightArmSwing = trailAngle + sprintSwing;
+        leftArmSwing = trailAngle - sprintSwing;
+    }
+    else if (!attackOn)
+    {
+        // Normal walk: arms swing opposite to legs
+        rightArmSwing = -walkSwing;
+        leftArmSwing = walkSwing;
+    }
+
+    // attackPhase 0: right arm raises, left extends out
+    // attackPhase 1: left arm raises, right extends out
+    float rightFinal = attackOn ? (attackPhase == 0 ? raiseArm : sideArm) : rightArmSwing;
+    float leftFinal = attackOn ? (attackPhase == 0 ? sideArm : raiseArm) : leftArmSwing;
+
+    drawArm(armAngle + attackArmOffset + rightFinal, 1.0f);
+    drawArm(armAngle + attackArmOffset + leftFinal, -1.0f);
 
     // ================================================
     //  NECK + HEAD
@@ -3159,13 +3323,23 @@ void drawCharacter()
 
     // ================================================
     //  FLOATING SWORDS
-    //  2 large swords orbiting exactly opposite each other
     // ================================================
-    glPushMatrix();
-    glTranslatef(0.0f, 0.0, -1.3f);
-    glRotatef(15, 1.0f, 0.0f, 0.0f);
-    drawSwords(bobAngle);
-    glPopMatrix();
+    for (int s = 0; s < 2; s++)
+    {
+        float side = (s == 0) ? 1.0f : -1.0f;
+
+        glPushMatrix();
+
+        switch (robeColour)
+        {
+        case 1:  drawFireSword(bobAngle, side);   break;
+        case 2:  drawNatureSword(bobAngle, side); break;
+        case 3:  drawWaterSword(bobAngle, side);  break;
+        default: drawWindSword(bobAngle, side);   break;
+        }
+
+        glPopMatrix();
+    }
 
     glPopMatrix(); // end root transform
 }
@@ -3225,7 +3399,7 @@ float getDeltaTime()
 void display()
 {
     float dt = getDeltaTime();   // seconds since last frame (~0.016 at 60fps)
-
+    
     // --- Smooth WASD Movement Logic ---
 	float moveSpeed = 6.0f * dt; // Adjust value to move faster or slower (units per second)
     float dx = 0.0f, dz = 0.0f;
@@ -3235,18 +3409,28 @@ void display()
     if (GetAsyncKeyState('A') & 0x8000) dx -= 1.0f;
     if (GetAsyncKeyState('D') & 0x8000) dx += 1.0f;
 
+    // --- Update Sprint State ---
+    isSprinting = (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (dx != 0.0f || dz != 0.0f);
+
+    float targetLean = isSprinting ? 35.0f : 0.0f; // Lean 35 degrees forward when sprinting
+    // Smoothly transition the lean so character doesn't snap instantly
+    sprintLean += (targetLean - sprintLean) * dt * 5.0f;
+
     if (dx != 0.0f || dz != 0.0f) {
+        float speedMult = isSprinting ? 2.5f : 1.0f; // Sprint is 2.5x faster
+
         // Normalize the vector
         float length = sqrt(dx * dx + dz * dz);
         dx /= length;
         dz /= length;
 
-        charX += dx * moveSpeed;
-        charZ += dz * moveSpeed;
+        charX += dx * moveSpeed * speedMult;
+        charZ += dz * moveSpeed * speedMult;
         charFacing = atan2f(dx, dz) * 180.0f / PI;
 
         // Walk animation
-        walkTimer += dt * 12.0f; // Speed of the footsteps
+        // walkTimer faster during sprint for rapid foot movement
+        walkTimer += dt * (isSprinting ? 20.0f : 12.0f); // Speed of the footsteps
         walkBlend += dt * 5.0f;  // Smoothly blend into walking
         if (walkBlend > 1.0f) walkBlend = 1.0f;
     }
@@ -3263,11 +3447,54 @@ void display()
 
     if (attackOn)
     {
-        attackTimer += dt * 3.0f;        // full swing takes ~1 second
-        if (attackTimer >= PI)
+        if (attackWindingUp)
         {
-            attackTimer = 0.0f;
-            attackOn = false;
+            // Phase 1: wind up sword duration
+            attackWindUp += dt * 4.0f;
+            if (attackWindUp >= 1.0f)
+            {
+                attackWindUp = 1.0f;
+                attackWindingUp = false;
+                attackStabbing = true;   // transition to stab
+                attackStab = 0.0f;
+            }
+        }
+        else if (attackStabbing)
+        {
+            // Phase 2: stab goes 0->1->0 over timer duration using sine
+            attackTimer += dt * 8.0f;   // faster = snappier stab
+            attackStab = sinf(attackTimer);   // peaks at 1.0 midway
+
+            if (attackTimer >= PI)      // full sine cycle done = stab returned
+            {
+                attackTimer = 0.0f;
+                attackStab = 0.0f;
+                attackStabbing = false;
+
+                // Wind-down: lower arm back
+                attackWindUp -= dt * 4.0f;   // snap arm back immediately
+                if (attackWindUp <= 0.0f)
+                {
+                    attackWindUp = 0.0f;
+                    attackOn = false;
+                    attackPhase = (attackPhase + 1) % 2;  // alternate next time
+                }
+            }
+
+            // Arm lowers gradually as stab completes
+            if (!attackStabbing)
+                attackWindUp = 0.0f;
+        }
+        else
+        {
+            // Wind-down arm after stab
+            attackWindUp -= dt * 4.0f;
+            if (attackWindUp <= 0.0f)
+            {
+                attackWindUp = 0.0f;
+                attackOn = false;
+                attackPhase = (attackPhase + 1) % 2;
+            }
         }
     }
 
@@ -3362,9 +3589,11 @@ LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam
             // Torso rotation
         case VK_LEFT:
             torsoAngle -= 5.0f;
+            if (torsoAngle < -45.0f) torsoAngle = -45.0f;
             break;
         case VK_RIGHT:
             torsoAngle += 5.0f;
+            if (torsoAngle > 45.0f) torsoAngle = 45.0f;
             break;
 
             // Animations
@@ -3372,8 +3601,15 @@ LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam
             idleOn = !idleOn;
             break;
         case 0x32: // 2 - trigger attack (one swing)
-            attackOn = true;
-            attackTimer = 0.0f;
+            if (!attackOn)   // dont interrupt mid-attack
+            {
+                attackOn = true;
+                attackWindingUp = true;
+                attackStabbing = false;
+                attackWindUp = 0.0f;
+                attackStab = 0.0f;
+                attackTimer = 0.0f;
+            }
             break;
         case 'H':  // H - toggle halo spin
             haloSpinOn = !haloSpinOn;
@@ -3398,8 +3634,15 @@ LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam
         case VK_SPACE:
             armAngle = 0.0f;
             torsoAngle = 0.0f;
+            //attack animation
             attackOn = false;
+            attackWindingUp = false;
+            attackStabbing = false;
+            attackWindUp = 0.0f;
+            attackStab = 0.0f;
             attackTimer = 0.0f;
+            attackPhase = 0;
+
             idleTimer = 0.0f;
             idleOn = true;
             haloSpinOn = true;
@@ -3571,10 +3814,6 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow)
         }
         bobAngle += 0.155f;
         if (bobAngle >= 360.0f) bobAngle -= 360.0f;
-
-        if (idleOn) {
-            idleTimer += 0.0001f;
-        }
 
         display();
         SwapBuffers(hdc);
