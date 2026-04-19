@@ -72,6 +72,26 @@ float idleTimer = 0.0f;
 float attackTimer = 0.0f;
 float haloAngle = 0.0f;
 
+//case6
+// Summon animation
+int   summonPhase = 0;   // 0=off 1=arm raising 2=wait I 3=swords queuing 4=orbiting
+float summonArmAngle = 0.0f;
+float summonPalmAngle = 0.0f;
+float swordOrbitRadius = 0.0f;
+float swordOrbitAngle = 0.0f;
+float swordFlyTimer = 0.0f;
+int   summonSwordType = 0;
+bool  summonDrawing = false;
+// Each sword enters one at a time from the right
+int   summonSwordCount = 0;    // how many swords have fully arrived (0-4)
+float summonSwordTimer = 0.0f; // timer for queuing next sword
+float sword_angles[4] = { 0.0f, 0.0f, 0.0f, 0.0f }; // current angle of each sword
+float sword_radius[4] = { 0.0f, 0.0f, 0.0f, 0.0f }; // current radius of each sword
+bool  sword_active[4] = { false, false, false, false }; // is this sword flying/active
+bool  sword_parked[4] = { false, false, false, false }; // has this sword reached its final spot
+// Final resting angles: 4 swords evenly spaced
+float sword_final[4] = { 0.0f, 90.0f, 180.0f, 270.0f };
+
 
 // ============================================================
 //  Customisation
@@ -79,6 +99,7 @@ float haloAngle = 0.0f;
 int   robeColour = 0;        // 0=white  1=red  2=blue
 int savedRobeColour = 0;
 bool  lightOn = true;
+
 
 //===================
 // Sword
@@ -632,7 +653,8 @@ void drawSwordParticles(float attackEnergy)
 
 void applySwordTransform(float bobAngle, float side)
 {
-    float bobY = sinf(bobAngle * PI / 180.0f) * 0.28f;
+    if (summonDrawing) return; // orbit matrix already set externally
+
 
     // =========================================================
     //  THE ULTIMATE GATLING GUN ATTACK
@@ -1971,11 +1993,50 @@ void drawWindSword(float bobAngle, float side)
 
 void drawSwords(float bobAngle)
 {
+    // SUMMON MODE: draw individual swords at their own angles/radii
+    if (summonPhase >= 3)
+    {
+        summonDrawing = true;
+
+        for (int i = 0; i < 4; i++)
+        {
+            if (!sword_active[i]) continue; // not launched yet
+
+            float angleRad = sword_angles[i] * PI / 180.0f;
+            float sx = sinf(angleRad) * sword_radius[i];
+            float sz = cosf(angleRad) * sword_radius[i];
+
+            glPushMatrix();
+            glTranslatef(sx, 2.5f, sz);
+            // Tip faces OUTWARD: sword points away from character center
+            glRotatef(-sword_angles[i], 0.0f, 1.0f, 0.0f);
+            glRotatef(90.0f, 0.0f, 0.0f, 1.0f);
+            glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
+
+            switch (summonSwordType)
+            {
+            case 1:  drawFireSword(0.0f, 1.0f); break;
+            case 2:  drawNatureSword(0.0f, 1.0f); break;
+            case 3:  drawWaterSword(0.0f, 1.0f); break;
+            default: drawWindSword(0.0f, 1.0f); break;
+            }
+
+            glPopMatrix();
+        }
+
+        summonDrawing = false;
+        return;
+    }
+
+    // Phase 0-2: hide swords completely if summon started
+    if (summonPhase > 0) return;
+
+    // NORMAL MODE
     switch (robeColour)
     {
     case 1:
-        drawFireSword(bobAngle, 1.0f);   // right of screen = character's left
-        drawFireSword(bobAngle, -1.0f);   // left  of screen = character's right
+        drawFireSword(bobAngle, 1.0f);
+        drawFireSword(bobAngle, -1.0f);
         break;
     case 2:
         drawNatureSword(bobAngle, 1.0f);
@@ -3946,94 +4007,79 @@ void drawCharacter()
     // ================================================
     //  ARMS 
     // ================================================
-    
-    // Arms swing in the opposite direction of the legs
-    float rightArmSwing = 0.0f;
-    float leftArmSwing = 0.0f;
+    // 1. --- BASE CALCULATIONS (Walking/Idle) ---
+// Base swing logic
+    float rightArmSwing = -walkSwing;
+    float leftArmSwing = walkSwing;
 
-    // Attack pose overrides walk swing
-    float raiseArm = 0.0f;   // arm that raises up (pointing to sky)
-    float sideArm = 0.0f;   // arm that extends sideways
+    // Variables to pass into drawArm
+    float jumpSpread = 0.0f;
+    float castBlend = 0.0f;
 
-    if (attackOn)
+    // 2. --- PRIORITY: SPRINTING (Naruto Run) ---
+    // Only happens if we aren't attacking or summoning
+    if (isSprinting && walkBlend > 0.0f && !attackOn && !ultimateAttackOn && summonPhase < 1)
     {
-        // Smooth ease-in using smoothstep on attackWindUp
-        float t = attackWindUp * attackWindUp * (3.0f - 2.0f * attackWindUp);
-
-        // Raised arm: rotates backward/upward (negative X = arm goes up in front)
-        raiseArm = -110.0f * t;   // -110 degrees = arm fully raised, hand pointing up
-
-        // Side arm: rotates outward on Z in drawArm via the mirror flare,
-        // we add extra X rotation here to push it out and slightly back
-        sideArm = 30.0f * t;    // positive = arm drops/extends outward
-    }
-
-    if (isSprinting && walkBlend > 0.0f)
-    {
-        // Naruto arms: both arms trail back
-        // Base angle is large positive (pointing backward = +X rotation on shoulder)
-        // Small swing oscillation added on top so they're not completely frozen
-        float sprintSwing = sinf(walkTimer) * 8.0f * walkBlend;  // tiny oscillation
-        float trailAngle = 70.0f * walkBlend;  // arms pulled back 70 degrees
-
-        // Right arm trails back, left arm trails back, small alternating oscillation
+        float sprintSwing = sinf(walkTimer) * 8.0f * walkBlend;
+        float trailAngle = 70.0f * walkBlend;
         rightArmSwing = trailAngle + sprintSwing;
         leftArmSwing = trailAngle - sprintSwing;
     }
-    else if (!attackOn)
+
+    // 3. --- PRIORITY: REGULAR ATTACK ---
+    float rightFinal = rightArmSwing;
+    float leftFinal = leftArmSwing;
+
+    if (attackOn && !ultimateAttackOn && summonPhase < 1)
     {
-        // Normal walk: arms swing opposite to legs
-        rightArmSwing = -walkSwing;
-        leftArmSwing = walkSwing;
+        // Smoothstep for the wind-up
+        float t = attackWindUp * attackWindUp * (3.0f - 2.0f * attackWindUp);
+        float raiseArm = -110.0f * t; // Arm goes up/back
+        float sideArm = 30.0f * t;    // Arm goes out
+
+        // Swap roles based on attackPhase
+        rightFinal = (attackPhase == 0) ? sideArm : raiseArm;
+        leftFinal = (attackPhase == 0) ? raiseArm : sideArm;
+        castBlend = t;
     }
 
-    // attackPhase 0: right arm raises, left extends out
-    // attackPhase 1: left arm raises, right extends out
-    float rightFinal = attackOn ? (attackPhase == 0 ? sideArm : raiseArm) : rightArmSwing;
-    float leftFinal = attackOn ? (attackPhase == 0 ? raiseArm : sideArm) : leftArmSwing;
+    // 4. --- PRIORITY: SUMMON / ULTIMATE (The "Save") ---
+    // This is the most important state; it overrides everything else
+    if (ultimateAttackOn || summonPhase >= 1)
+    {
+        float liftProgress = ultimateTimer * 2.5f; // Speed of the arm raise
+        if (liftProgress > 1.0f) liftProgress = 1.0f;
 
-    // --- Majestic Leap Arms (Z-Axis Spread) ---
-    float jumpSpread = 0.0f;
-    bool castBlend = 0.0f;
-
-    if (attackOn) {
-        castBlend = attackWindUp;
-    }
-
-    if (ultimateAttackOn) {
-        // Calculate how fast the arms should raise.
-        // ultimateTimer advances at 2.5x real speed. Multiplying by 2.0f means 
-        // the arms will finish lifting in the first ~0.2 real-world seconds.
-        float liftProgress = ultimateTimer * 2.0f;
-        if (liftProgress > 1.0f) liftProgress = 1.0f; // Lock it at 100% once fully raised
-
-        // If the ultimate is about to end (timer > 11.5 of 12.5), reverse the lift progress
-        if (ultimateTimer > 11.5f) {
-            liftProgress = 12.5f - ultimateTimer;
+        // Reverse the arm if the timer is ending
+        if (ultimateAttackOn && ultimateTimer > 11.5f) {
+            liftProgress = (12.5f - ultimateTimer);
             if (liftProgress < 0.0f) liftProgress = 0.0f;
         }
 
-        // Smoothstep formula (t^2 * (3 - 2t)) gives ease-in-out feel
         float ease = liftProgress * liftProgress * (3.0f - 2.0f * liftProgress);
 
-        // blend from whatever the arms were doing (walking/idle) to the cast pose
-        rightFinal = rightArmSwing + (-90.0f - rightArmSwing) * ease;
-        leftFinal = leftArmSwing + (-10.0f - leftArmSwing) * ease;
+        // Forces the Right Arm to point at the sky (-90 deg)
+        // and the Left Arm to a "casting" pose (-10 deg)
+        rightFinal = rightFinal + (-90.0f - rightFinal) * ease;
+        leftFinal = leftFinal + (-10.0f - leftFinal) * ease;
 
         castBlend = ease;
     }
-    else if (isJumping && !attackOn) {
-        // Cancel the forward/backward walking swing while in the air
+
+    // 5. --- JUMPING OVERRIDE (Wing Spread) ---
+    // Only spreads if we are NOT attacking/summoning
+    if (isJumping && !attackOn && !ultimateAttackOn && summonPhase < 1)
+    {
         rightFinal = 0.0f;
         leftFinal = 0.0f;
-        // Calculate the Z-axis wing spread based on height
-        jumpSpread = charY * 25.0f;
-        if (jumpSpread > 65.0f) jumpSpread = 65.0f; // Max spread limit
+        jumpSpread = charY * 25.0f; // Arms spread wider the higher you are
+        if (jumpSpread > 65.0f) jumpSpread = 65.0f;
     }
 
+    // 6. --- FINAL DRAW CALLS ---
+    // The + armAngle + attackArmOffset adds the final rotation layer
     drawArm(armAngle + attackArmOffset + rightFinal, 1.0f, castBlend, jumpSpread);
     drawArm(armAngle + attackArmOffset + leftFinal, -1.0f, castBlend, jumpSpread);
-
     // ================================================
     //  NECK + HEAD
     // ================================================
@@ -4576,6 +4622,49 @@ LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam
             lightOn = !lightOn;
             setLighting();
             break;
+        case '5':  // Enter summon mode — hide back swords
+            if (summonPhase == 0)
+            {
+                summonSwordType = robeColour;
+                summonPhase = 1;        // waiting for U to raise arm
+                summonArmAngle = 0.0f;
+                summonPalmAngle = 0.0f;
+                summonSwordCount = 0;
+                summonSwordTimer = 0.0f;
+                swordFlyTimer = 0.0f;
+                for (int i = 0; i < 4; i++) {
+                    sword_active[i] = false;
+                    sword_parked[i] = false;
+                    sword_angles[i] = 0.0f;
+                    sword_radius[i] = 0.0f;
+                }
+            }
+            break;
+
+        case 'U':  // Manually raise arm +1 deg per press (phase 1 only)
+            if (summonPhase == 1)
+            {
+                summonArmAngle += 1.0f;
+                if (summonArmAngle >= 90.0f)
+                {
+                    summonArmAngle = 90.0f;
+                    summonPhase = 2;   // arm fully raised — now wait for I
+                }
+            }
+            break;
+
+        case 'I':  // Manually raise palm +1 deg per press (phase 2 only)
+            if (summonPhase == 2)
+            {
+                summonPalmAngle += 1.0f;
+                if (summonPalmAngle >= 90.0f)
+                {
+                    summonPalmAngle = 90.0f;
+                    summonPhase = 3;     // palm fully raised — launch swords!
+                    summonSwordTimer = 0.5f;  // launch first sword immediately
+                }
+            }
+            break;
 
             // Reset everything
         case 'R':
@@ -4601,6 +4690,16 @@ LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam
             camPitch = 20.0f;
             camDist = 8.0f;
             usePersp = true;
+            //case 5
+            summonPhase = 0;
+            summonArmAngle = 0.0f;
+            summonPalmAngle = 0.0f;
+            summonSwordCount = 0;
+            summonSwordTimer = 0.0f;
+            for(int i=0;i<4;i++){sword_active[i]=false;sword_parked[i]=false;sword_angles[i]=0;sword_radius[i]=0;}
+            summonDrawing = false;
+
+            robeColour = 0;  // reset to white/wind
             setProjection();
             break;
         }
