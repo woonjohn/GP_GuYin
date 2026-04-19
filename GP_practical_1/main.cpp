@@ -2723,76 +2723,262 @@ void drawLeg(float xPos, float mirror)
     glTranslatef(0, 0, 0.013f); gluDisk(quad, 0, 0.084f, 12, 1);
     glPopMatrix();
 
-    // =====================================================
-    //  FOOT  (organic shape using overlapping ellipsoids)
-    //  Foot sits at y=-1.55 to y=-1.85 (ground)
-    // =====================================================
-
-    // Instep arch - connects ankle to toe box
-    glColor3f(0.12f, 0.14f, 0.22f);
-    glPushMatrix();
-    glTranslatef(0.0f, -1.35f, 0.15f);
-    glScalef(0.13f, 0.099f, 0.23f);
-    gluSphere(quad, 1.0f, 14, 10);
-    glPopMatrix();
-
-    glPushMatrix();
-    glRotatef(35.0f, 1.0f, 0.0f, 0.0f);
-    glTranslatef(0.0f, -0.99f, 0.7f);
-    glScalef(0.5,0.5,0.5);
-    gluCylinder(quad, 0.2f, 0.07f, 0.5f, 8, 2);
-    gluDisk(quad, 0, 0.13f, 4, 1);
-    glTranslatef(0, 0, 0.5f);
-    gluDisk(quad, 0, 0.07f, 4, 1);
-    glPopMatrix();
-
-    //// Mid foot main body
-    //glPushMatrix();
-    //glTranslatef(0.0f, -1.41f, 0.17f);
-    //glScalef(0.14f, 0.080f, 0.22f);
-    //gluSphere(quad, 1.0f, 14, 10);
-    //glPopMatrix();
-
-    //// Toe box - wide rounded front
-    //glPushMatrix();
-    //glTranslatef(0.0f, -1.42f, 0.28f);
-    //glScalef(0.12f, 0.085f, 0.15f);
-    //gluSphere(quad, 1.0f, 14, 10);
-    //glPopMatrix();
-
-    //// Toe cap - darker rounded tip
-    //glColor3f(0.09f, 0.10f, 0.16f);
-    //glPushMatrix();
-    //glTranslatef(0.0f, -1.42f, 0.355f);
-    //glScalef(0.13f, 0.076f, 0.10f);
-    //gluSphere(quad, 1.0f, 12, 8);
-    //glPopMatrix();
-
-    //// Heel bulge - behind ankle
-    //glColor3f(0.12f, 0.14f, 0.22f);
-    //glPushMatrix();
-    //glTranslatef(0.0f, -1.43f, -0.07f);
-    //glScalef(0.12f, 0.085f, 0.13f);
-    //gluSphere(quad, 1.0f, 12, 8);
-    //glPopMatrix();
-
-    //// Heel bottom accent - grey
-    //glColor3f(0.28f, 0.30f, 0.40f);
-    //glPushMatrix();
-    //glTranslatef(0.0f, -1.435f, -0.06f);
-    //glScalef(0.11f, 0.048f, 0.10f);
-    //gluSphere(quad, 1.0f, 10, 6);
-    //glPopMatrix();
-
-    //// Sole strip - flat dark bottom edge
-    //glColor3f(0.08f, 0.09f, 0.14f);
-    //glPushMatrix();
-    //glTranslatef(0.0f, -1.445f, 0.12f);
-    //glScalef(0.11f, 0.028f, 0.30f);
-    //gluSphere(quad, 1.0f, 12, 6);
-    //glPopMatrix();
-
     glPopMatrix(); // end leg
+
+}
+// ================================================
+//  BOOT - Chunky tall Wuxia boot (left or right)
+//  Call twice: once for left leg, once for right
+//  mirror = -1 for left, +1 for right
+// ================================================
+// ================================================
+//  BOOT built from explicit QUADS + faces
+//  mirror = -1.0f LEFT,  +1.0f RIGHT
+// ================================================
+void drawBoot(float mirror)
+{
+    glPushMatrix();
+    glTranslatef(mirror * 0.14f, 0.0f, 0.0f);
+    if (mirror < 0.0f) glScalef(-1.0f, 1.0f, 1.0f);
+
+    glColor3f(0.20f, 0.21f, 0.27f);
+
+    // =============================================
+    //  SHAPE 1: SOLE — flat quad slab (bottom box)
+    // =============================================
+    //
+    float soleW = 0.115f;   // half width  X
+    float soleF = 0.30f;   // front reach Z
+    float soleB = 0.090f;   // back  reach Z
+    float soleY0 = 0.010f;   // bottom Y
+    float soleY1 = 0.040f;   // top    Y
+
+    glColor3f(0.13f, 0.13f, 0.18f);
+    glBegin(GL_QUADS);
+    // Bottom
+    glNormal3f(0, -1, 0);
+    glVertex3f(-soleW, soleY0, -soleB);
+    glVertex3f(soleW, soleY0, -soleB);
+    glVertex3f(soleW, soleY0, soleF);
+    glVertex3f(-soleW, soleY0, soleF);
+    // Top
+    glNormal3f(0, 1, 0);
+    glVertex3f(-soleW, soleY1, -soleB);
+    glVertex3f(-soleW, soleY1, soleF);
+    glVertex3f(soleW, soleY1, soleF);
+    glVertex3f(soleW, soleY1, -soleB);
+    // Back
+    glNormal3f(0, 0, -1);
+    glVertex3f(-soleW, soleY0, -soleB);
+    glVertex3f(-soleW, soleY1, -soleB);
+    glVertex3f(soleW, soleY1, -soleB);
+    glVertex3f(soleW, soleY0, -soleB);
+    // Left
+    glNormal3f(-1, 0, 0);
+    glVertex3f(-soleW, soleY0, -soleB);
+    glVertex3f(-soleW, soleY0, soleF);
+    glVertex3f(-soleW, soleY1, soleF);
+    glVertex3f(-soleW, soleY1, -soleB);
+    // Right
+    glNormal3f(1, 0, 0);
+    glVertex3f(soleW, soleY0, -soleB);
+    glVertex3f(soleW, soleY1, -soleB);
+    glVertex3f(soleW, soleY1, soleF);
+    glVertex3f(soleW, soleY0, soleF);
+    // Front
+    glNormal3f(0, 0, 1);
+    glVertex3f(-soleW, soleY0, soleF);
+    glVertex3f(soleW, soleY0, soleF);
+    glVertex3f(soleW, soleY1, soleF);
+    glVertex3f(-soleW, soleY1, soleF);
+    glEnd();
+
+    // =============================================
+    //  SHAPE 2: SHAFT — tall quad box (the leg tube)
+    // =============================================
+
+    float shW = 0.098f;   // shaft half-width  X
+    float shD = 0.088f;   // shaft half-depth  Z
+    float shY0 = soleY1;   // shaft bottom = sole top
+    float shY1 = shY0 + 0.560f; // shaft top
+
+    glColor3f(0.22f, 0.23f, 0.29f);
+    glBegin(GL_QUADS);
+    // Back
+    glNormal3f(0, 0, -1);
+    glVertex3f(-shW, shY0, -shD);
+    glVertex3f(-shW, shY1, -shD);
+    glVertex3f(shW, shY1, -shD);
+    glVertex3f(shW, shY0, -shD);
+    // Front
+    glNormal3f(0, 0, 1);
+    glVertex3f(-shW, shY0, shD);
+    glVertex3f(shW, shY0, shD);
+    glVertex3f(shW, shY1, shD);
+    glVertex3f(-shW, shY1, shD);
+    // Left
+    glNormal3f(-1, 0, 0);
+    glVertex3f(-shW, shY0, -shD);
+    glVertex3f(-shW, shY0, shD);
+    glVertex3f(-shW, shY1, shD);
+    glVertex3f(-shW, shY1, -shD);
+    // Right
+    glNormal3f(1, 0, 0);
+    glVertex3f(shW, shY0, -shD);
+    glVertex3f(shW, shY1, -shD);
+    glVertex3f(shW, shY1, shD);
+    glVertex3f(shW, shY0, shD);
+    glEnd();
+
+
+    // =============================================
+    //  SHAPE 3: TRIANGLE WEDGE — foot transition
+    
+    // --- Variables ---
+    float sW = 0.5f;     // shW -> sW (Shaft width)
+    float sY0 = 1.0f;    // shY0 -> sY0 (Ankle height)
+    float sD = 0.5f;     // shD -> sD (Ankle depth)
+
+    float solW = 0.7f;   // soleW -> solW (Sole width)
+    float solY1 = 0.0f;  // soleY1 -> solY1 (Ground height)
+    float solB = 0.6f;   // soleB -> solB (Heel back)
+    float solF = 1.5f;   // soleF -> solF (Toe front)
+
+    // 1. Calculate the dimensions
+    float sW_total = sW * 2.0f;  
+    float sH_total = 0.560f;  
+    float sD_total = sD * 2.0f;           
+    float centerY = sY0 + (sH_total * 0.5f);
+
+    glColor3f(0.22f, 0.23f, 0.29f);
+    glPushMatrix();
+    // Move the box into position
+    glTranslatef(0.0f, centerY-1.2, 0.2f);
+    glScalef(0.15, 0.13, 0.19);
+    drawBox(sW_total+0.6, sH_total, sD_total);
+
+    glPopMatrix();
+
+    glColor3f(0.20f, 0.21f, 0.27f);
+    glPushMatrix();
+    glScalef(0.165,0.15,0.18);
+    glTranslatef(0.0,0.65,0.11);
+    {
+        // --- Vertex Definitions ---
+        // Top points (Ankle area)
+        float AL[3] = { -sW,  sY0,  -sD };    // Back-Left
+        float AR[3] = { sW,  sY0,  -sD };    // Back-Right
+        float AF[3] = { sW,  sY0,   sD };    // Front-Right
+        float AFL[3] = { -sW,  sY0,   sD };    // Front-Left
+
+        // Bottom points (Sole area)
+        float CL[3] = { -solW, solY1, -solB }; // Heel-Left
+        float CR[3] = { solW, solY1, -solB }; // Heel-Right
+        float DL[3] = { -solW, solY1,  solF }; // Toe-Left
+        float DR[3] = { solW, solY1,  solF }; // Toe-Right
+
+        // 1. SIDE TRIANGLES (Creates the wedge profile)
+        glBegin(GL_TRIANGLES);
+        // LEFT Side
+        glNormal3f(-1.0f, 0.0f, 0.0f);
+        glVertex3fv(AFL);
+        glVertex3fv(CL);
+        glVertex3fv(DL);
+
+        // RIGHT Side
+        glNormal3f(1.0f, 0.0f, 0.0f);
+        glVertex3fv(AF);
+        glVertex3fv(DR);
+        glVertex3fv(CR);
+        glEnd();
+
+        // 2. QUAD FACES (Closes the shape)
+        glBegin(GL_QUADS);
+        // BACK FACE (Heel)
+        glNormal3f(0.0f, 0.0f, -1.0f);
+        glVertex3fv(CL); glVertex3fv(CR);
+        glVertex3fv(AR); glVertex3fv(AL);
+
+        // TOP FACE (Ankle connection)
+        glNormal3f(0.0f, 1.0f, 0.0f);
+        glVertex3fv(AL); glVertex3fv(AR);
+        glVertex3fv(AF); glVertex3fv(AFL);
+
+        // SLOPE FACE (The top "triangle" surface of the foot)
+        glNormal3f(0.0f, 0.707f, 0.707f);
+        glVertex3fv(AFL); glVertex3fv(AF);
+        glVertex3fv(DR);  glVertex3fv(DL);
+
+        // BOTTOM FACE (The Sole)
+        glNormal3f(0.0f, -1.0f, 0.0f);
+        glVertex3fv(CL); glVertex3fv(DL);
+        glVertex3fv(DR); glVertex3fv(CR);
+        glEnd();
+    }
+    glPopMatrix();
+    
+
+    // =============================================
+    //  SHAPE 4: HALF SPHERE — rounded toe cap
+    //  Sits at the front tip of the sole
+    // =============================================
+    glColor3f(0.20f, 0.21f, 0.27f);
+    {
+        int   slices = 16;
+        int   stacks = 8;
+        float toeR = 0.115f;   // radius of the half dome
+
+        glPushMatrix();
+        glTranslatef(0.0f, soleY1-0.03, soleF);   // position at toe front
+        glScalef(1.0f, 1.0f, 0.65f);        // flatten: wide, low, shallow
+
+        // Draw only the front hemisphere (Z > 0 half)
+        for (int j = 0; j < stacks; j++)
+        {
+            float phi0 = (float)j / stacks * PI * 0.5f;  // 0 to PI/2
+            float phi1 = (float)(j + 1) / stacks * PI * 0.5f;
+
+            glBegin(GL_QUAD_STRIP);
+            for (int i = 0; i <= slices; i++)
+            {
+                float theta = (float)i / slices * PI; // half circle: -X to +X
+
+                float x0 = sinf(phi0) * cosf(theta);
+                float y0 = cosf(phi0);
+                float z0 = sinf(phi0) * sinf(theta);
+
+                float x1 = sinf(phi1) * cosf(theta);
+                float y1 = cosf(phi1);
+                float z1 = sinf(phi1) * sinf(theta);
+
+                glNormal3f(x0, y0, z0);
+                glVertex3f(x0 * toeR, y0 * toeR, z0 * toeR);
+                glNormal3f(x1, y1, z1);
+                glVertex3f(x1 * toeR, y1 * toeR, z1 * toeR);
+            }
+            glEnd();
+        }
+
+        // Flat disc to close the base of the half sphere
+        glColor3f(0.18f, 0.19f, 0.25f);
+        glBegin(GL_TRIANGLE_FAN);
+        glNormal3f(0, -1, 0);
+        glVertex3f(0, 0, 0);  // centre
+        for (int i = 0; i <= slices; i++)
+        {
+            float theta = (float)i / slices * PI;
+            glVertex3f(cosf(theta) * toeR, 0, sinf(theta) * toeR);
+        }
+        glEnd();
+
+        glPopMatrix();
+    }
+
+    
+
+
+
+    glPopMatrix(); // end boot
 }
 // ============================================================
 //  Draw the full Gu Yin character
@@ -2824,6 +3010,12 @@ void drawCharacter()
     // ================================================
     drawLeg(-0.14f, -1.0f);   // left leg
     drawLeg(0.14f, 1.0f);   // right leg
+
+    // ================================================
+    //  BOOTS  (replaces old foot sphere + cone)
+    // ================================================
+    drawBoot(-1.0f);  // left boot
+    drawBoot(1.0f);  // right boot
 
     // ================================================
     //  TORSO / BODY
