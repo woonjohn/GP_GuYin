@@ -48,6 +48,7 @@ int   lastMouseY = 0;
 // ============================================================
 //  Character pose + animation
 // ============================================================
+float headBob = 0.0f;
 float armAngle = 0.0f;    // right arm  (Arrow Up/Down)
 float torsoAngle = 0.0f;    // torso yaw  (Arrow Left/Right)
 float palmAngle = 0.0f;     // Wrist twisting angle
@@ -72,7 +73,6 @@ float idleTimer = 0.0f;
 float attackTimer = 0.0f;
 float haloAngle = 0.0f;
 
-//case6
 // Summon animation
 int   summonPhase = 0;   // 0=off 1=arm raising 2=wait I 3=swords queuing 4=orbiting
 float summonArmAngle = 0.0f;
@@ -133,6 +133,7 @@ GLuint texScale = 0;
 GLuint texJewelry = 0;
 GLuint texSkin = 0;
 GLuint texGauntlet = 0;
+GLuint texIce = 0;
 
 GLuint texPants = 0;
 GLuint texBoot = 0;
@@ -653,7 +654,7 @@ void drawSwordParticles(float attackEnergy)
 
 void applySwordTransform(float bobAngle, float side)
 {
-    if (summonDrawing) return; // orbit matrix already set externally
+    float bobY = sinf(bobAngle * PI / 180.0f) * 0.28f;
 
 
     // =========================================================
@@ -2188,6 +2189,809 @@ void drawHalo()
 }
 
 // ============================================================
+//  PROCEDURAL HEAD MESH
+// ============================================================
+void drawBaseHead() {
+    const int stacks = 30;
+    const int slices = 30;
+    const float radius = 0.20f;
+
+    bool useTex = (texMode == 0 && texSkin != 0);
+    if (useTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texSkin);
+        glColor3f(1.0f, 1.0f, 1.0f); // Reset color so texture isn't tinted
+    }
+
+    for (int i = 0; i < stacks; i++) {
+        float phi1 = PI * (float)i / stacks;
+        float phi2 = PI * (float)(i + 1) / stacks;
+
+        glBegin(GL_QUAD_STRIP);
+        for (int j = 0; j <= slices; j++) {
+            float theta = -PI + (2.0f * PI * (float)j / slices);
+
+            for (int k = 0; k < 2; k++) {
+                float phi = (k == 0) ? phi1 : phi2;
+
+                // ---- 1. BASE SPHERE MATH  ----
+                float vx = radius * sinf(phi) * sinf(theta);
+                float vy = radius * cosf(phi);
+                float vz = radius * sinf(phi) * cosf(theta);
+
+                // ---- 2. EGG STRETCH ----
+                vy *= 1.12f;
+
+                // =========================================================
+                // ---- 3. CROWN EXPANSION (NEW  fixes the pinched top) ----
+                //
+                // crownBlend: 1.0 at very top, fades to 0 at equator.
+                // We use the RAW vy (before any pinch) to measure height.
+                // The threshold 0.18f is the "start of crown zone" in world
+                // space after the 1.2 stretch (radius*1.2 = 0.24 max vy).
+                //
+                // crownExpand = how much extra width to add at the crown.
+                // 0.35 = 35% wider at the very top, 0% at equator.
+                // =========================================================
+                float crownExpand = 0.35f;
+                float crownBlend = 0.0f;
+                if (vy > 0.0f) {
+                    // Remap: vy goes from 0 (equator) to 0.24 (top crown)
+                    // crownBlend: 0 at equator --> 1 at top
+                    crownBlend = vy / (radius * 1.2f); // 0?1
+                    if (crownBlend > 1.0f) crownBlend = 1.0f;
+                    crownBlend = crownBlend * crownBlend; // square = ease-in
+                }
+                float crownMult = 1.0f + crownExpand * crownBlend;
+                vx *= crownMult;
+
+                // =========================================================
+                // THE MODULAR DEFORMATION SLIDERS 
+                // =========================================================
+
+                // --- GLOBAL Z-AXIS FLATTENING (Fixes the Oval Side Profile) ---
+                float flatFrontTotal = 0.63f; // Squish the entire front face (1.0 is round, lower is flatter)
+                float flatBackTotal = 1.0f; // Squish the entire back skull (Try 0.85f to start)
+
+                // --- THE "SKINNIER FACE" CONTROLS (Middle part) ---
+                float midFaceNarrow = 0.15f;
+                float frontCheekDent = 0.18f;
+
+                // --- THE JAW TAPER (Lower part) ---
+                float pinch50 = 0.12f; // 40-50% zone (Right below the equator)
+                float pinch40 = 0.08f; // 30-40% zone (Upper cheeks)
+                float pinch30 = 0.15f; // 20-30% zone (Mid cheeks)
+                float pinch20 = 0.25f; // 10-20% zone (Jawline)
+                float pinch10 = 0.18f; // 0-10%  zone (Chin tip)
+
+                float backWidthPinchRatio = 0.1f;
+
+                // --- THE Z-AXIS DEPTH CONTROLS ---
+                float flattenFrontBottom = 0.3f;
+                float expandBackTop = 0.35f;  // Keeps the back skull ound
+
+                // =========================================================
+
+                float frontBlend = cosf(theta);
+                float frontWeight = (frontBlend + 1.0f) / 2.0f;
+
+                float activeFlatnessZ = (flatFrontTotal * frontWeight) + (flatBackTotal * (1.0f - frontWeight));
+                vz *= activeFlatnessZ;
+
+                // --- A) MIDDLE WIDTH PINCH (Temples & Cheeks) ---
+                float totalWidthPinch = 0.0f;
+                if (vy < 0.15f && vy > -0.10f) {
+                    // Only apply temple pinch ABOVE the equator now, so it doesn't clash with our new pinch50
+                    float midPercent = (vy > 0.0f) ? (1.0f - (vy / 0.15f)) : (1.0f - (vy / -0.10f));
+                    float smoothMid = sinf(midPercent * (PI / 2.0f));
+                    totalWidthPinch += smoothMid * midFaceNarrow;
+                }
+
+                // --- B) LOWER JAW PINCH (5 ADDITIVE LAYERS) ---
+                // We now taper from the exact equator (0.0f) all the way down (-0.24f)
+                if (vy < 0.0f) {
+                    if (vy >= -0.05f) {
+                        // Zone 5: 40% to 50%
+                        float drop = (0.0f - vy) / 0.05f;
+                        totalWidthPinch += drop * pinch50;
+                    }
+                    else if (vy >= -0.10f) {
+                        // Zone 4: 30% to 40%
+                        float drop = (-0.05f - vy) / 0.05f;
+                        totalWidthPinch += pinch50 + (drop * pinch40);
+                    }
+                    else if (vy >= -0.15f) {
+                        // Zone 3: 20% to 30%
+                        float drop = (-0.10f - vy) / 0.05f;
+                        totalWidthPinch += pinch50 + pinch40 + (drop * pinch30);
+                    }
+                    else if (vy >= -0.20f) {
+                        // Zone 2: 10% to 20%
+                        float drop = (-0.15f - vy) / 0.05f;
+                        totalWidthPinch += pinch50 + pinch40 + pinch30 + (drop * pinch20);
+                    }
+                    else {
+                        // Zone 1: Bottom 10%
+                        float drop = (-0.20f - vy) / 0.04f;
+                        totalWidthPinch += pinch50 + pinch40 + pinch30 + pinch20 + (drop * pinch10);
+                    }
+                }
+
+                // Apply the combined Width Squeeze globally
+                float activeRatio = backWidthPinchRatio + (frontWeight * (1.0f - backWidthPinchRatio));
+                vx *= (1.0f - (totalWidthPinch * activeRatio));
+
+                // --- C) THE FRONT-ONLY DEFORMATIONS ---
+                if (frontBlend > 0.0f) {
+
+                    // 1. The "Skinny Cheek" Dent
+                    if (vy < 0.10f && vy > -0.15f) {
+                        float cheekPercent = (vy > 0.0f) ? (1.0f - (vy / 0.10f)) : (1.0f - (vy / -0.15f));
+                        vx *= (1.0f - (cheekPercent * frontCheekDent * frontBlend));
+                    }
+
+                    // 2. Flatten lower front face (Jaw plane)
+                    if (vy < 0.0f) {
+                        float drop = (0.0f - vy) / 0.24f;
+                        vz *= (1.0f - (drop * flattenFrontBottom));
+                    }
+                }
+                // --- D) THE BACK-ONLY DEFORMATIONS ---
+                else {
+                    float drop = (0.24f - vy) / 0.48f;
+                    float stretch = expandBackTop * (1.0f - drop);
+                    vz *= 1.0f + (stretch * (-frontBlend));
+                }
+
+                // 4. NORMALS
+                float nx = vx;
+                float ny = vy / 1.2f;
+                float nz = vz / activeFlatnessZ;
+                float len = sqrtf(nx * nx + ny * ny + nz * nz);
+                glNormal3f(nx / len, ny / len, nz / len);
+
+                glVertex3f(vx, vy, vz);
+            }
+        }
+        glEnd();
+    }
+    if (useTex) glDisable(GL_TEXTURE_2D);
+}
+void drawEar(float side) {
+    bool useTex = (texMode == 0 && texSkin != 0);
+    if (useTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texSkin);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else {
+        glColor3f(0.89f, 0.82f, 0.78f);
+    }
+
+    glPushMatrix();
+
+    glTranslatef(side * 0.18f, -0.015f, -0.08f);
+
+    // 1. Y-Axis: Rotate slightly inward toward the face
+    glRotatef(side * -15.0f, 0.0f, 1.0f, 0.0f);
+
+    // 2. Z-Axis: Roll the ear so the bottom lobe tucks securely against the jaw
+    glRotatef(side * -15.0f, 0.0f, 0.0f, 1.0f);
+
+    // 3. X-Axis: Tilt backward anatomically
+    glRotatef(-10.0f, 1.0f, 0.0f, 0.0f);
+
+    // Thinned out
+    glScalef(0.015f, 0.07f, 0.04f);
+
+    gluSphere(quad, 1.0f, 12, 12);
+
+    glPopMatrix();
+
+    if (useTex) glDisable(GL_TEXTURE_2D);
+}
+
+void drawEyebrows() {
+    // 1. Dark Hair/Brow Color (beige)
+    glColor3f(0.812f, 0.74f, 0.74f);
+
+    for (int side = -1; side <= 1; side += 2) {
+        if (side == 0) continue;
+
+        glPushMatrix();
+
+        // Position: Above the eye level (EYE_Y was 0.022f)
+        // Positioned slightly forward (Z) to sit on the brow ridge
+        glTranslatef(side * 0.05f, 0.085f, 0.125);
+
+        // 2. The "Angry/Heroic" Tilt
+        // -side * 20.0f tilts the inner edges down and outer edges up
+        glRotatef(-side * -20.0f, 0.0f, 0.0f, 1.0f);
+
+        // Point the cylinder outward toward the temples
+        glRotatef(side * 90.0f, 0.0f, 1.0f, 0.0f);
+
+        // 3. Draw the brow
+        // Tapered: thicker at the start (0.006f), thinner at the end (0.002f)
+        gluCylinder(quad, 0.006f, 0.002f, 0.075f, 8, 1);
+
+        // Smooth out the inner corner with a tiny sphere
+        glPushMatrix();
+        gluSphere(quad, 0.0061f, 8, 8);
+        glPopMatrix();
+
+        glPopMatrix();
+    }
+}
+
+void drawPolygonalEyes() {
+    for (int side = -1; side <= 1; side += 2) {
+        if (side == 0) continue;
+
+        glPushMatrix();
+        // 1. POSITIONING: Match concept spacing
+        glTranslatef(side * 0.09f, 0.033f, 0.123f);
+        glRotatef(side * 17.0f, 0.0f, 0.0f, 1.0f); // Aggressive tilt
+
+        // --- LAYER 1: POLYGONAL SCLERA (White) ---
+        // We define 4 custom points to create a sharp "Diamond/Leaf" eye shape
+        glColor3f(1.0f, 1.0f, 1.0f);
+        glBegin(GL_QUADS);
+        glNormal3f(0.0f, 0.0f, 1.0f);
+        glVertex3f(side * -0.06f, 0.0f, 0.0f);   // Inner Corner (Sharp)
+        glVertex3f(side * -0.03f, 0.025f, 0.005f); // Top Lid Peak
+        glVertex3f(side * 0.06f, 0.015f, 0.0f);   // Outer Corner (Angled Up)
+        glVertex3f(0.0f, -0.022f, 0.005f); // Bottom Lid
+        glEnd();
+
+        //SHARP BLACK EYELINER ---
+
+        glPushAttrib(GL_LINE_BIT); // Save current line settings
+        glLineWidth(2.0f);         // Make the eyeliner thick and bold
+        glColor3f(0.0f, 0.0f, 0.0f); // Pure black
+
+        glBegin(GL_LINE_STRIP);
+        // Start from the Top Lid Peak (skipping inner corner)
+        glVertex3f(side * -0.03f, 0.025f, 0.006f);
+        // Draw to the Outer Corner (defining the sharp wing)
+        glVertex3f(side * 0.06f, 0.015f, 0.006f);
+        // (Optional) End just slightly past the outer corner toward the bottom lid
+        // for a "winged" look, but do NOT return to vertex 0 or 3.
+        glEnd();
+        glPopAttrib();
+
+        glPopMatrix();
+
+        glPushMatrix();
+        glTranslatef(side * 0.095f, 0.035f, 0.123f);
+        glRotatef(side * 12.0f, 0.0f, 0.0f, 1.0f);
+        // =========================================================
+        // --- FIXED: LARGE "STICKY" FLAT-TOP IRIS ---
+        // =========================================================
+        glColor3f(0.55f, 0.75f, 0.90f);
+        glPushMatrix();
+        // Move upward so the top edge aligns with the eyeliner at 0.025f
+        glTranslatef(side * -0.004f, 0.018f, 0.008f);
+
+        glBegin(GL_POLYGON);
+        float irisRadius = 0.031f; // INCREASED from 0.022f for a larger gaze
+        int segments = 16;
+        for (int i = 0; i <= segments; i++) {
+            float angle = PI + (float)i / segments * PI;
+            float vx = cosf(angle) * irisRadius * 1.15f;
+            float vy = sinf(angle) * irisRadius * 0.95f;
+
+            // CLAMP: This makes the top edge flat and "sticky" to the upper lid
+            // Adjusted to 0.018f to account for the larger radius scale
+            if (vy > 0.018f) vy = 0.018f;
+
+            glVertex2f(vx, vy);
+        }
+        glEnd();
+        glPopMatrix();
+
+        // =========================================================
+        // --- FIXED: LARGE "STICKY" FLAT-TOP PUPIL ---
+        // =========================================================
+        glColor3f(0.0f, 0.0f, 0.0f);
+        glPushMatrix();
+        glTranslatef(side * -0.005f, 0.015f, 0.012f);
+
+        glBegin(GL_POLYGON);
+        float pupilRadius = 0.013f; // INCREASED from 0.009f
+        for (int i = 0; i <= segments; i++) {
+            float angle = PI + (float)i / segments * PI;
+            float vx = cosf(angle) * pupilRadius * 0.95f;
+            float vy = sinf(angle) * pupilRadius * 1.15f;
+
+            // Clamp follows the iris to maintain the fierce look
+            if (vy > 0.008f) vy = 0.008f;
+
+            glVertex2f(vx, vy);
+        }
+        glEnd();
+        glPopMatrix();
+
+        glPopMatrix();
+
+    }
+}
+
+void drawNose()
+{
+    // ---- BRIDGE: slim ridge from brow down to tip ----
+    bool useTex = (texMode == 0 && texSkin != 0);
+    if (useTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texSkin);
+        glColor3f(1.0f, 1.0f, 1.0f); // Prevents skin color from tinting the texture
+    }
+    else {
+        glColor3f(0.88f, 0.80f, 0.73f);
+    }
+    glPushMatrix();
+    glTranslatef(0.0f, 0.010f, 0.14f);  // bridge top
+    glRotatef(-100.0f, 1.0f, 0.0f, 0.0f);
+    gluCylinder(quad, 0.016f, 0.009f, 0.046f, 3, 8);
+    glPopMatrix();
+
+    if (useTex) glDisable(GL_TEXTURE_2D);
+}
+
+void drawMouth() {
+    // 1. Soft Rose Lip Color
+    glColor3f(0.66f, 0.47f, 0.47f);
+
+    glScalef(0.8f, 1.0f, 1.2f);
+    for (int side = -1; side <= 1; side += 2) {
+        if (side == 0) continue; // Safety
+
+        glPushMatrix();
+
+        // Move to the center of the mouth area below the nose
+        glTranslatef(0.0f, -0.09f, 0.09f);
+
+        // 2. Rotate to create the "M" peak
+        // Using -side * 12.0f ensures the left tilts up and right tilts up towards the middle
+        glRotatef(-side * 1.0f, 0.0f, 0.0f, 1.0f);
+
+        // Point the cylinder outward from the center
+        glRotatef(side * 90.0f, 0.0f, 1.0f, 0.0f);
+
+        // 3. Draw half of the upper lip
+        // (baseRadius, topRadius, height, slices, stacks)
+        gluCylinder(quad, 0.005f, 0.002f, 0.045f, 8, 1);
+
+        // Add a tiny sphere at the center point (the philtrum) to join them smoothly
+        glPushMatrix();
+        gluSphere(quad, 0.0051f, 8, 8);
+        glPopMatrix();
+
+        glPopMatrix();
+    }
+}
+
+void drawMouthBottom() {
+    // 1. Darker lip colour
+    glColor3f(0.58f, 0.42f, 0.42f);
+
+    glScalef(0.65f, 0.65f, 1.2f);
+    for (int side = -1; side <= 1; side += 2) {
+        if (side == 0) continue; // Safety
+
+        glPushMatrix();
+
+        // Move to the center of the mouth area below the nose
+        glTranslatef(0.0f, -0.14f, 0.09f);
+
+        // 2. Rotate to create the "M" peak
+        // Using -side * 12.0f ensures the left tilts up and right tilts up towards the middle
+        glRotatef(-side * 1.0f, 0.0f, 0.0f, 1.0f);
+
+        // Point the cylinder outward from the center
+        glRotatef(side * 90.0f, 0.0f, 1.0f, 0.0f);
+
+        // 3. Draw half of the upper lip
+        // (baseRadius, topRadius, height, slices, stacks)
+        gluCylinder(quad, 0.005f, 0.002f, 0.045f, 8, 1);
+
+        // Add a tiny sphere at the center point (the philtrum) to join them smoothly
+        glPushMatrix();
+        gluSphere(quad, 0.0051f, 8, 8);
+        glPopMatrix();
+
+        glPopMatrix();
+    }
+}
+
+void drawCrystalHorns() {
+    // Icy Blue Crystal Color
+    glColor3f(0.65f, 0.85f, 1.0f);
+
+    for (int side = -1; side <= 1; side += 2) {
+        if (side == 0) continue;
+
+        glPushMatrix();
+
+        glScalef(1.7f, 1.7f, 1.7f);
+
+        // 1. POSITIONING: On the forehead, aligned with the eyebrows
+        glTranslatef(side * 0.07f, 0.10f, 0.00f);
+
+
+        // 2. THE UPWARD GROWTH: Tilt them to point towards the sky
+        glRotatef(side * -20.0f, 0.0f, 0.0f, 1.0f); // Tilt outward slightly
+        glRotatef(90.0f, 1.0f, 0.0f, 0.0f);        // Tilt backward along the head
+
+        // --- SHARD 1: The Main Vertical Spike ---
+        glPushMatrix();
+        glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+        // baseW, baseD, tipW, tipD, length
+        drawBladePrism(0.04f, 0.04f, 0.001f, 0.001f, 0.25f);
+        glPopMatrix();
+
+        // --- SHARD 2: Side Branch (Sharp Angle) ---
+        glPushMatrix();
+        glTranslatef(side * 0.01f, 0.05f, 0.0f);
+        glRotatef(side * 35.0f, 0.0f, 0.0f, 1.0f);  // Branch out
+        glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+        drawBladePrism(0.03f, 0.03f, 0.001f, 0.001f, 0.18f);
+        glPopMatrix();
+
+        // --- SHARD 3: Small Base Spike ---
+        glPushMatrix();
+        glTranslatef(side * -0.015f, 0.02f, 0.02f);
+        glRotatef(side * -15.0f, 0.0f, 0.0f, 1.0f);
+        glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+        drawBladePrism(0.025f, 0.025f, 0.001f, 0.001f, 0.10f);
+        glPopMatrix();
+
+        glPopMatrix();
+    }
+}
+
+static void setHairMaterial()
+{
+    if (isDrawingShadow) return;
+
+    // Base silver-white hair color
+    glColor3f(0.88f, 0.89f, 0.92f);
+
+    GLfloat matAmb[] = { 0.55f, 0.55f, 0.58f, 1.0f };
+    GLfloat matDiff[] = { 0.88f, 0.89f, 0.92f, 1.0f };
+    GLfloat matSpec[] = { 0.40f, 0.40f, 0.44f, 1.0f }; // subtle hair sheen
+    GLfloat matShin[] = { 18.0f };
+
+    glMaterialfv(GL_FRONT, GL_AMBIENT, matAmb);
+    glMaterialfv(GL_FRONT, GL_DIFFUSE, matDiff);
+    glMaterialfv(GL_FRONT, GL_SPECULAR, matSpec);
+    glMaterialfv(GL_FRONT, GL_SHININESS, matShin);
+}
+
+static void setSkinMaterial()
+{
+    if (isDrawingShadow) return;
+
+    glColor3f(0.93f, 0.87f, 0.82f);
+    GLfloat matAmb[] = { 0.50f, 0.45f, 0.42f, 1.0f };
+    GLfloat matDiff[] = { 0.93f, 0.87f, 0.82f, 1.0f };
+    GLfloat matSpec[] = { 0.15f, 0.12f, 0.10f, 1.0f };
+    GLfloat matShin[] = { 8.0f };
+    glMaterialfv(GL_FRONT, GL_AMBIENT, matAmb);
+    glMaterialfv(GL_FRONT, GL_DIFFUSE, matDiff);
+    glMaterialfv(GL_FRONT, GL_SPECULAR, matSpec);
+    glMaterialfv(GL_FRONT, GL_SHININESS, matShin);
+}
+
+static void setMetalMaterial()
+{
+    if (isDrawingShadow) return;
+    glColor3f(0.72f, 0.74f, 0.78f);
+    GLfloat matAmb[] = { 0.30f, 0.30f, 0.32f, 1.0f };
+    GLfloat matDiff[] = { 0.72f, 0.74f, 0.78f, 1.0f };
+    GLfloat matSpec[] = { 0.80f, 0.80f, 0.85f, 1.0f }; // strong metallic spec
+    GLfloat matShin[] = { 60.0f };
+    glMaterialfv(GL_FRONT, GL_AMBIENT, matAmb);
+    glMaterialfv(GL_FRONT, GL_DIFFUSE, matDiff);
+    glMaterialfv(GL_FRONT, GL_SPECULAR, matSpec);
+    glMaterialfv(GL_FRONT, GL_SHININESS, matShin);
+}
+
+static void setGoldMaterial()
+{
+    if (isDrawingShadow) return;
+
+    glColor3f(0.88f, 0.76f, 0.38f);
+    GLfloat matAmb[] = { 0.40f, 0.32f, 0.10f, 1.0f };
+    GLfloat matDiff[] = { 0.88f, 0.76f, 0.38f, 1.0f };
+    GLfloat matSpec[] = { 0.90f, 0.82f, 0.50f, 1.0f };
+    GLfloat matShin[] = { 50.0f };
+    glMaterialfv(GL_FRONT, GL_AMBIENT, matAmb);
+    glMaterialfv(GL_FRONT, GL_DIFFUSE, matDiff);
+    glMaterialfv(GL_FRONT, GL_SPECULAR, matSpec);
+    glMaterialfv(GL_FRONT, GL_SHININESS, matShin);
+}
+
+void drawHairLeaf(float length, float maxWidth, float curveDepth, float thickness) {
+    int segments = 12;
+
+    glBegin(GL_QUADS);
+    for (int i = 0; i < segments; i++) {
+        float t1 = (float)i / segments;
+        float t2 = (float)(i + 1) / segments;
+
+        // The Sine Wave controls the taper at the root and the tip
+        float s1 = sinf(t1 * PI);
+        float s2 = sinf(t2 * PI);
+
+        // Calculate the Left/Right Width
+        float w1 = s1 * maxWidth;
+        float w2 = s2 * maxWidth;
+
+        // Calculate the inward curve wrapping around the skull
+        float z1 = -(s1 * curveDepth);
+        float z2 = -(s2 * curveDepth);
+
+        // Calculate the downward drop
+        float y1 = -length * t1;
+        float y2 = -length * t2;
+
+        // NEW: Calculate the Forward/Backward Thickness!
+        float th1 = s1 * thickness;
+        float th2 = s2 * thickness;
+
+        // --- FACE 1: Front-Left ---
+        // Normals point left, slightly up, and forward to catch the studio light
+        glNormal3f(-0.7f, 0.3f, 0.7f);
+        glVertex3f(-w1, y1, z1);           // Left Edge
+        glVertex3f(0.0f, y1, z1 + th1);    // Front Center Ridge
+        glVertex3f(0.0f, y2, z2 + th2);
+        glVertex3f(-w2, y2, z2);
+
+        // --- FACE 2: Front-Right ---
+        glNormal3f(0.7f, 0.3f, 0.7f);
+        glVertex3f(0.0f, y1, z1 + th1);    // Front Center Ridge
+        glVertex3f(w1, y1, z1);            // Right Edge
+        glVertex3f(w2, y2, z2);
+        glVertex3f(0.0f, y2, z2 + th2);
+
+        // --- FACE 3: Back-Right ---
+        glNormal3f(0.7f, 0.3f, -0.7f);
+        glVertex3f(w1, y1, z1);            // Right Edge
+        glVertex3f(0.0f, y1, z1 - th1);    // Back Center Ridge
+        glVertex3f(0.0f, y2, z2 - th2);
+        glVertex3f(w2, y2, z2);
+
+        // --- FACE 4: Back-Left ---
+        glNormal3f(-0.7f, 0.3f, -0.7f);
+        glVertex3f(0.0f, y1, z1 - th1);    // Back Center Ridge
+        glVertex3f(-w1, y1, z1);           // Left Edge
+        glVertex3f(-w2, y2, z2);
+        glVertex3f(0.0f, y2, z2 - th2);
+    }
+    glEnd();
+}
+
+// ============================================================
+//  HAIR DATA STRUCTURE (Teammate's Revamp)
+// ============================================================
+struct HairStrand {
+    float yaw;    // Position around the head (-90 is left, 0 is center, 90 is right)
+    float pitch;  // Lift off the neck (Higher = more outward flare)
+    float sweep;  // Sideways tilt (Pushes the tips inward toward the spine)
+    float length; // How far the leaf drops
+};
+
+// Hand-pick the exact angles for the back layer
+HairStrand lowerHairLayer[] = {
+    // Yaw,   Pitch,  Sweep,  Length
+    {  0.0f,  9.4f,  0.0f,  0.55f }, // Dead Center
+    {  15.0f, 9.2f,  -4.0f,  0.53f }, // Right Inner
+    { -15.0f, 9.2f,   4.0f,  0.53f }, // Left Inner
+    {  25.0f, 9.1f,  -8.0f,  0.52f },
+    { -25.0f, 9.1f,   8.0f,  0.52f },
+    {  35.0f,  6.0f, -15.0f,  0.53f },
+    { -35.0f,  6.0f,  15.0f,  0.53f },
+    {  45.0f,  6.5f, -15.0f,  0.54f },
+    { -45.0f,  6.5f,  15.0f,  0.54f },
+    {  50.0f, 0.05f, -15.0f,  0.50f }, // Right Outer 
+    { -50.0f, 0.05f,  15.0f,  0.50f }, // Left Outer  
+    {  75.0f,  8.1f, -15.0f,  0.38f },
+    { -75.0f,  8.1f,  15.0f,  0.38f },
+    {  75.0f,  2.0f, -15.0f,  0.65f },
+    { -75.0f,  2.0f,  15.0f,  0.65f }
+};
+
+// ============================================================
+//  COMBINED HAIR GENERATION
+// ============================================================
+void drawHairStrands() {
+    setHairMaterial(); //
+
+    // =========================================================
+    // PROCEDURAL CROWN & FRONT BANGS
+    // =========================================================
+    int numChunks = 36;         
+    float startAngle = 0.0f;
+    float endAngle = 360.0f;
+
+    for (int i = 0; i <= numChunks; i++) {
+        float percent = (float)i / numChunks;
+        float currentAngle = startAngle + (percent * (endAngle - startAngle));
+
+        glPushMatrix();
+        glTranslatef(0.0f, 0.3f, 0.0f); // Crown Anchor
+        glRotatef(currentAngle, 0.0f, 1.0f, 0.0f);
+
+        float tiltHair = 15.0f;
+
+        if (currentAngle > 220.0f && currentAngle < 300.0f) {
+            glRotatef(-39.0f, 0.0f, 0.0f, 1.0f);
+            tiltHair = 7.0f;
+        }
+        if (currentAngle > 60.0f && currentAngle < 120.0f) {
+            glRotatef(39.0f, 0.0f, 0.0f, 1.0f);
+            tiltHair = 10.0f;
+        }
+        if (currentAngle > 120 && currentAngle < 140.0f) {
+            glRotatef(20.0f, 0.0f, 0.0f, 1.0f);
+            tiltHair = 10.0f;
+        }
+        if (currentAngle > 210.0f && currentAngle < 230.0f) {
+            glRotatef(-30.0f, 0.0f, 0.0f, 1.0f);
+            tiltHair = 3.0f;
+        }
+
+        float length = 0.45f;
+        if (currentAngle > 140.0f && currentAngle < 220.0f) length = 0.15f; // Short Bangs
+
+        if (currentAngle > 320.0f || currentAngle < 40.0f) {
+            // MODIFIED: Shortened your original back hair from 0.55 to 0.25 
+            // so it acts as a short top layer blending into your teammate's new ponytail
+            length = 0.25f;
+            tiltHair = 30.0f;
+        }
+
+        glRotatef(tiltHair, 1.0f, 0.0f, 0.0f);
+
+        float shade = (i % 2 == 0) ? 0.90f : 0.84f;
+        glColor3f(shade, shade * 1.02f, shade * 1.05f); //
+
+        drawHairLeaf(length, 0.07f, 0.15f, 0.03f); //
+        glPopMatrix();
+    }
+
+    // =========================================================
+    // LAYER 2: LOWER BACK PONYTAIL
+    // =========================================================
+    float anchorY = 0.25f;
+    float anchorZ = -0.12f;
+    int numStrands = sizeof(lowerHairLayer) / sizeof(lowerHairLayer[0]);
+
+    for (int i = 0; i < numStrands; i++) {
+        glPushMatrix();
+
+        // 1. Move to the back of the head
+        glTranslatef(0.0f, anchorY, anchorZ);
+
+        // 2. Apply the specific rotation for THIS strand from the array
+        glRotatef(lowerHairLayer[i].yaw, 0.0f, 1.0f, 0.0f);
+        glRotatef(lowerHairLayer[i].pitch, 1.0f, 0.0f, 0.0f);
+        glRotatef(lowerHairLayer[i].sweep, 0.0f, 0.0f, 1.0f);
+
+        // 3. Draw it with alternating lighting shades
+        float shade = (i % 2 == 0) ? 0.90f : 0.84f;
+        glColor3f(shade, shade * 1.02f, shade * 1.05f);
+
+        drawHairLeaf(lowerHairLayer[i].length, 0.06f, 0.12f, 0.03f);
+
+        glPopMatrix();
+    }
+}
+
+void drawHairBandAndBun() {
+    // ==========================================
+    // 1. PLACEMENT (Slide it onto the skull)
+    // ==========================================
+    float anchorY = 0.225f;     // LOWERED: Brings it down to physically touch the skull
+    float anchorZ = -0.135f;     // ADJUSTED: Centers it on the back curve
+    float pitchX = -118.0f;     // TILT: Adjusts the angle to sit flush
+
+    // ==========================================
+    // 2. SIZING (Smaller & Simpler)
+    // ==========================================
+    float bandRadius = 0.07f;   // SHRUNK: Much narrower, sleek metal band
+    float bandHeight = 0.04f;  // Thickness of the band itself
+
+    glPushMatrix();
+
+    // 1. Move the assembly to the skull
+    glTranslatef(0.0f, anchorY, anchorZ);
+    glRotatef(pitchX, 1.0f, 0.0f, 0.0f);
+
+    // 2. THE GOLDEN EDGE
+    setGoldMaterial();
+    gluCylinder(quad, bandRadius + 0.003f, bandRadius + 0.003f, 0.01f, 24, 2);
+
+    // 3. THE SILVER METAL BAND
+    setMetalMaterial();
+    glTranslatef(0.0f, 0.0f, 0.01f);
+    gluCylinder(quad, bandRadius, bandRadius - 0.005f, bandHeight, 24, 2);
+
+    // 4. THE SIMPLE HAIR BUN (Perfect Sphere)
+    setHairMaterial();
+    glColor3f(0.85f, 0.86f, 0.90f);
+
+    // Move to the top edge of the metal band
+    glTranslatef(0.0f, 0.0f, bandHeight);
+
+    // Draw a pure, simple sphere. Its radius is mathematically locked to be 
+    // exactly 0.005f smaller than the band, so it fits inside perfectly every time!
+    gluSphere(quad, bandRadius - 0.005f, 24, 24);
+
+    glPopMatrix();
+}
+
+// ============================================================
+// Custom Geometry: Simple Block Hand
+// ============================================================
+void drawHand(float mirror, float castBlend)
+{
+    glColor3f(0.96f, 0.90f, 0.85f);
+    bool useSkinTex = (texMode == 0 && texSkin != 0);
+    if (useSkinTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texSkin);
+    }
+
+    glPushMatrix(); drawBox(0.16f, 0.16f, 0.06f); glPopMatrix(); // Palm
+
+    // 2. Four Fingers
+    for (int i = 0; i < 4; i++) {
+        glPushMatrix();
+        float startX = -mirror * 0.06f;
+        float spacing = mirror * 0.04f;
+        float fingerLen = (i == 1 || i == 2) ? 0.12f : 0.10f;
+
+        glTranslatef(startX + (i * spacing), 0.08f, 0.0f);
+
+        // --- NEW: SMOOTH SWORD FINGERS BLEND ---
+        float curlAngle = 15.0f; // Default relaxed angle
+        if (castBlend > 0.0f) {
+            if (i == 0 || i == 1) {
+                // Index and Middle straighten out
+                curlAngle = 15.0f + (-5.0f - 15.0f) * castBlend;
+            }
+            else {
+                // Ring and Pinky curl inward tightly
+                curlAngle = 15.0f + (85.0f - 15.0f) * castBlend;
+            }
+        }
+
+        glRotatef(curlAngle, 1.0f, 0.0f, 0.0f);
+        glTranslatef(0.0f, fingerLen * 0.5f, 0.0f);
+        drawBox(0.030f, fingerLen, 0.030f);
+        glPopMatrix();
+    }
+
+    // 3. Thumb
+    glPushMatrix();
+    glTranslatef(-mirror * 0.10f, 0.0f, 0.02f);
+    glRotatef(mirror * 45.0f, 0.0f, 0.0f, 1.0f);
+
+    // Smoothly fold the thumb over the curled fingers
+    if (castBlend > 0.0f) {
+        glRotatef(60.0f * castBlend, 1.0f, 0.0f, 0.0f);
+    }
+
+    drawBox(0.030f, 0.10f, 0.030f);
+    glPopMatrix();
+
+    if (useSkinTex) glDisable(GL_TEXTURE_2D);
+}
+
+
+// ============================================================
 //  Draw a single arm (upper + lower, hinged at shoulder)
 //  shoulderAngle: rotation on X axis (negative = raise forward)
 //  mirror: -1 for left side, 1 for right side
@@ -2360,59 +3164,35 @@ void drawGauntlet(float rTop, float rBot, float h, float mirror)
 // ============================================================
 // Custom Geometry: Simple Block Hand
 // ============================================================
-void drawHand(float mirror, float castBlend)
-{
-    glColor3f(0.96f, 0.90f, 0.85f);
-    bool useSkinTex = (texMode == 0 && texSkin != 0);
-    if (useSkinTex) {
-        glEnable(GL_TEXTURE_2D);
-        glBindTexture(GL_TEXTURE_2D, texSkin);
-    }
-
-    glPushMatrix(); drawBox(0.16f, 0.16f, 0.06f); glPopMatrix(); // Palm
-
-    // 2. Four Fingers
-    for (int i = 0; i < 4; i++) {
-        glPushMatrix();
-        float startX = -mirror * 0.06f;
-        float spacing = mirror * 0.04f;
-        float fingerLen = (i == 1 || i == 2) ? 0.12f : 0.10f;
-
-        glTranslatef(startX + (i * spacing), 0.08f, 0.0f);
-
-        // --- NEW: SMOOTH SWORD FINGERS BLEND ---
-        float curlAngle = 15.0f; // Default relaxed angle
-        if (castBlend > 0.0f) {
-            if (i == 0 || i == 1) {
-                // Index and Middle straighten out
-                curlAngle = 15.0f + (-5.0f - 15.0f) * castBlend;
-            }
-            else {
-                // Ring and Pinky curl inward tightly
-                curlAngle = 15.0f + (85.0f - 15.0f) * castBlend;
-            }
-        }
-
-        glRotatef(curlAngle, 1.0f, 0.0f, 0.0f);
-        glTranslatef(0.0f, fingerLen * 0.5f, 0.0f);
-        drawBox(0.030f, fingerLen, 0.030f);
-        glPopMatrix();
-    }
-
-    // 3. Thumb
+void drawCharacterHead() {
     glPushMatrix();
-    glTranslatef(-mirror * 0.10f, 0.0f, 0.02f);
-    glRotatef(mirror * 45.0f, 0.0f, 0.0f, 1.0f);
 
-    // Smoothly fold the thumb over the curled fingers
-    if (castBlend > 0.0f) {
-        glRotatef(60.0f * castBlend, 1.0f, 0.0f, 0.0f);
-    }
+    // 1. Skin & Base Skull
+    setSkinMaterial();
+    drawBaseHead();
 
-    drawBox(0.030f, 0.10f, 0.030f);
+    // 2. Features (Disable textures for sharp colors)
+    if (texSkin != 0) glDisable(GL_TEXTURE_2D);
+
+    drawEyebrows();
+    drawPolygonalEyes();
+    drawMouth();
+
+    drawCrystalHorns();
+
+    if (texSkin != 0) glEnable(GL_TEXTURE_2D);
+
+    // 3. Ears & Nose
+    drawEar(1.0f);
+    drawEar(-1.0f);
+
+    glPushMatrix();
+    glScalef(1.4f, 1.4f, 1.4f);
+    glTranslatef(0.0f, -0.04f, -0.04f);
+    drawNose();
     glPopMatrix();
 
-    if (useSkinTex) glDisable(GL_TEXTURE_2D);
+    glPopMatrix();
 }
 
 // ============================================================
@@ -4092,39 +4872,21 @@ void drawCharacter()
     glPushMatrix();
     glTranslatef(0.0f, 2.45f, 0.0f);
     glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-    gluCylinder(quad, 0.12f, 0.12f, 0.35f, 16, 3);
+    gluCylinder(quad, 0.08f, 0.08f, 0.35f, 16, 3);
     glPopMatrix();
 
     // Head
-    glColor3f(1.0f, 1.0f, 1.0f);
     glPushMatrix();
-    glTranslatef(0.0f, 2.80f, 0.0f);
-    glScalef(0.90f, 1.25f, 0.95f); 
+    glTranslatef(0.0f, 2.80f, 0.05f);
 
-    gluSphere(quad, 0.22f, 14, 12);
+    drawCharacterHead();
+    // Hair
+    drawHairStrands();
+    drawHairBandAndBun();
 
     if (texMode == 0 && texSkin != 0) glDisable(GL_TEXTURE_2D);
 
     glPopMatrix();
-
-    // Hair bun
-    glColor3f(0.85f, 0.87f, 0.90f); // white-silver hair
-    glPushMatrix();
-    glTranslatef(0.0f, 3.02f, 0.0f);
-    gluSphere(quad, 0.12f, 10, 8);
-    glPopMatrix();
-
-    // Crown / headpiece spikes
-    glColor3f(0.55f, 0.65f, 0.80f); // blue accent
-    for (int i = -1; i <= 1; i += 2)
-    {
-        glPushMatrix();
-        glTranslatef(i * 0.12f, 3.00f, 0.0f);
-        glRotatef(i * 25.0f, 0.0f, 0.0f, 1.0f);
-        glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-        gluCylinder(quad, 0.025f, 0.001f, 0.20f, 6, 3);
-        glPopMatrix();
-    }
 
     // ================================================
     //  HALO RING  (always spinning, gold)
