@@ -50,6 +50,11 @@ int   lastMouseY = 0;
 // ============================================================
 float armAngle = 0.0f;    // right arm  (Arrow Up/Down)
 float torsoAngle = 0.0f;    // torso yaw  (Arrow Left/Right)
+float charX = 0.0f;         // Character X Position
+float charZ = 0.0f;         // Character Z Position
+float charFacing = 0.0f;    // Direction of Character Facing
+float walkTimer = 0.0f;     // Drives the forward/backward sine wave
+float walkBlend = 0.0f;     // Smoothly transitions from standing to walking
 
 // ============================================================
 //  Animation
@@ -76,6 +81,7 @@ bool  lightOn = true;
 //    armour_metal.bmp  - any metal/steel image
 // ============================================================
 GLuint texRobe = 0;
+GLuint texLapel = 0;
 GLuint texArmour = 0;
 GLuint texApron = 0;
 GLuint texScale = 0;
@@ -176,7 +182,7 @@ void setProjection()
 }
 
 // ============================================================
-//  Lighting setup  (Practical 6)
+//  Lighting setup
 // ============================================================
 void setLighting()
 {
@@ -186,7 +192,7 @@ void setLighting()
         return;
     }
 
-    // Cool blue-white key light matching Gu Yin's ice theme
+    // Cool blue-white key light for ice theme
     GLfloat ambLight[] = { 0.15f, 0.15f, 0.25f, 1.0f };
     GLfloat diffLight[] = { 0.85f, 0.90f, 1.00f, 1.0f };
     GLfloat specLight[] = { 1.00f, 1.00f, 1.00f, 1.0f };
@@ -205,20 +211,20 @@ void setLighting()
 
 // ============================================================
 //  Camera - convert spherical coords to gluLookAt call
-//  (Practical 5 - camera / viewport)
 // ============================================================
 void applyCamera()
 {
     float pitchRad = camPitch * PI / 180.0f;
     float yawRad = camYaw * PI / 180.0f;
 
-    float eyeX = camDist * cosf(pitchRad) * sinf(yawRad);
+    // Add charX and charZ to the eye position so the camera orbits character instead of center
+    float eyeX = charX + camDist * cosf(pitchRad) * sinf(yawRad);
     float eyeY = camDist * sinf(pitchRad);
-    float eyeZ = camDist * cosf(pitchRad) * cosf(yawRad);
+    float eyeZ = charZ + camDist * cosf(pitchRad) * cosf(yawRad);
 
-    // Look at chest height (y=1.5) so character is nicely centred
+    // Tell the camera to Look At character chest coordinates (charX, 1.5f, charZ)
     gluLookAt(eyeX, eyeY, eyeZ,
-        0.0f, 1.5f, 0.0f,
+        charX, 1.5f, charZ,
         0.0f, 1.0f, 0.0f);
 }
 
@@ -831,53 +837,79 @@ void drawSword(float orbitAngle, float radius)
 // ============================================================
 void drawHalo()
 {
-    int   segments = 48;      // more segments = smoother ring
-    float innerR = 0.62f;
-    float outerR = 0.72f;
+    int   segments = 48;      // smoothness of circle
 
-    //glColor3f(0.95f, 0.92f, 0.72f); // warm gold
-    applyElementColour();
+    // Sizes of the glow layers
+    float coreR = 0.70f;        // Center of the ring
+    float coreWidth = 0.03f;    // Thickness of the solid bright line
+    float glowWidth = 0.16f;    // How far the soft light bleeds outwards
+
+    // Manually fetch the current element colors so can use them with Alpha (opacity)
+    float r = 0.92f, g = 0.93f, b = 0.96f; // Default White-Silver
+    switch (robeColour)
+    {
+        case 1: r = 0.80f; g = 0.10f; b = 0.10f; break; // Red
+        case 2: r = 0.22f; g = 0.54f; b = 0.41f; break; // Green
+        case 3: r = 0.35f; g = 0.60f; b = 0.85f; break; // Blue
+    }
+
+    // Save current states and set up "Glow Mode"
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_DEPTH_BUFFER_BIT);
+	glDisable(GL_LIGHTING);     // since Halos emit light, turn off lighting so that it doesnt get darkened by shadows
+    glEnable(GL_BLEND);         // Turn on transparency
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);      // Prevent the invisible parts of the glow from cutting out the swords/background
 
     // Draw as a flat ring (annulus) in the XZ plane
     // using GL_QUADS between inner and outer radius
     glBegin(GL_QUADS);
     for (int i = 0; i < segments; i++)
     {
+        // Calculate angles
         float a1 = (float)i / segments * 2.0f * PI;
         float a2 = (float)(i + 1) / segments * 2.0f * PI;
 
-        float ix1 = cosf(a1) * innerR;  float iz1 = sinf(a1) * innerR;
-        float ix2 = cosf(a2) * innerR;  float iz2 = sinf(a2) * innerR;
-        float ox1 = cosf(a1) * outerR;  float oz1 = sinf(a1) * outerR;
-        float ox2 = cosf(a2) * outerR;  float oz2 = sinf(a2) * outerR;
+        // Pre-calculate trigonometric values
+        float cos1 = cosf(a1), sin1 = sinf(a1);
+        float cos2 = cosf(a2), sin2 = sinf(a2);
 
-        glNormal3f(0.0f, 1.0f, 0.0f); // flat horizontal face up
+        // Pre-calculate radius limits
+        float rInnerGlow = coreR - glowWidth;
+        float rInnerCore = coreR - coreWidth;
+        float rOuterCore = coreR + coreWidth;
+        float rOuterGlow = coreR + glowWidth;
 
-        glVertex3f(ox1, 0.0f, oz1);
-        glVertex3f(ox2, 0.0f, oz2);
-        glVertex3f(ix2, 0.0f, iz2);
-        glVertex3f(ix1, 0.0f, iz1);
+        // --- LAYER 1: INNER GLOW ---
+        // Fades from completely transparent (0.0) outwards to semi-transparent (0.6)
+        glColor4f(r, g, b, 0.0f);
+        glVertex3f(cos1 * rInnerGlow, 0.0f, sin1 * rInnerGlow);
+        glVertex3f(cos2 * rInnerGlow, 0.0f, sin2 * rInnerGlow);
+        glColor4f(r, g, b, 0.6f);
+        glVertex3f(cos2 * rInnerCore, 0.0f, sin2 * rInnerCore);
+        glVertex3f(cos1 * rInnerCore, 0.0f, sin1 * rInnerCore);
+
+        // --- LAYER 2: SOLID CORE ---
+        // An ultra-bright solid band at the center of the halo
+        // We add +0.2f to RGB to push the core closer to pure white
+        glColor4f(r + 0.2f, g + 0.2f, b + 0.2f, 1.0f);
+        glVertex3f(cos1 * rInnerCore, 0.0f, sin1 * rInnerCore);
+        glVertex3f(cos2 * rInnerCore, 0.0f, sin2 * rInnerCore);
+        glVertex3f(cos2 * rOuterCore, 0.0f, sin2 * rOuterCore);
+        glVertex3f(cos1 * rOuterCore, 0.0f, sin1 * rOuterCore);
+
+        // --- LAYER 3: OUTER GLOW ---
+        // Fades from semi-transparent (0.6) outwards to completely transparent (0.0)
+        glColor4f(r, g, b, 0.6f);
+        glVertex3f(cos1 * rOuterCore, 0.0f, sin1 * rOuterCore);
+        glVertex3f(cos2 * rOuterCore, 0.0f, sin2 * rOuterCore);
+        glColor4f(r, g, b, 0.0f);
+        glVertex3f(cos2 * rOuterGlow, 0.0f, sin2 * rOuterGlow);
+        glVertex3f(cos1 * rOuterGlow, 0.0f, sin1 * rOuterGlow);
     }
     glEnd();
 
-    // Thin rim on the outer edge for a 3D feel
-    glColor3f(0.80f, 0.70f, 0.40f);
-    glBegin(GL_QUADS);
-    for (int i = 0; i < segments; i++)
-    {
-        float a1 = (float)i / segments * 2.0f * PI;
-        float a2 = (float)(i + 1) / segments * 2.0f * PI;
-
-        float x1 = cosf(a1) * outerR;  float z1 = sinf(a1) * outerR;
-        float x2 = cosf(a2) * outerR;  float z2 = sinf(a2) * outerR;
-
-        glNormal3f(cosf(a1), 0.0f, sinf(a1));
-        glVertex3f(x1, 0.02f, z1);
-        glVertex3f(x2, 0.02f, z2);
-        glVertex3f(x2, -0.02f, z2);
-        glVertex3f(x1, -0.02f, z1);
-    }
-    glEnd();
+    // 3. Restore all normal rendering states (Lighting, Depth, Blending)
+    glPopAttrib();
 }
 
 // ============================================================
@@ -971,11 +1003,14 @@ void drawGauntlet(float rTop, float rBot, float h, float mirror)
     glColor3f(0.45f, 0.52f, 0.65f);
 
     bool useGauntletTex = (texMode == 0 && texGauntlet != 0);
-    if (useGauntletTex) { glEnable(GL_TEXTURE_2D); glBindTexture(GL_TEXTURE_2D, texGauntlet); }
+   
+    glPushMatrix();
+    if (useGauntletTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texGauntlet);
+    }
 
     gluCylinder(quad, rTop, rBot, h, 12, 4);
-
-    if (useGauntletTex) glDisable(GL_TEXTURE_2D);
 
     // Gold Elbow and Wrist
     glColor3f(0.82f, 0.78f, 0.55f); // Champagne Gold
@@ -1041,6 +1076,9 @@ void drawGauntlet(float rTop, float rBot, float h, float mirror)
     glVertex3f(stripW, rBot + 0.004f, h);
     glVertex3f(-stripW, rBot + 0.004f, h);
     glEnd();
+
+    glPopMatrix();
+    if (useGauntletTex) glDisable(GL_TEXTURE_2D);
     glPopMatrix();
 }
 
@@ -1212,7 +1250,7 @@ void drawFlippedCollar()
     float topR = 0.22f;
     float totalH = 0.25f;
 
-    // Define the heights of our horizontal stripes (trim thickness)
+    // Define the heights of horizontal stripes (trim thickness)
     float hBase = 0.19f;  // 0.0 to 0.19 is the main White fabric
     float hBlue = 0.23f;  // 0.19 to 0.23 is the inner Light Blue line
                           // 0.23 to 0.25 is the outer Gold edge
@@ -1220,6 +1258,14 @@ void drawFlippedCollar()
     // Calculate radius at these specific heights to keep the slant straight
     float rBase = botR + (topR - botR) * (hBase / totalH);
     float rBlue = botR + (topR - botR) * (hBlue / totalH);
+
+    // Calculate the V-axis (Vertical) texture coordinates for each band
+    float v0 = 0.0f;
+    float v1 = hBase / totalH;
+    float v2 = hBlue / totalH;
+    float v3 = 1.0f;
+
+    float tileX = 2.0f; // Repeats the texture twice around the collar
 
     for (int i = 0; i < segments; i++)
     {
@@ -1229,28 +1275,32 @@ void drawFlippedCollar()
         float cos1 = cosf(a1); float sin1 = sinf(a1);
         float cos2 = cosf(a2); float sin2 = sinf(a2);
 
+        // Calculate the U-axis (Horizontal) texture coordinates
+        float u1 = ((float)i / segments) * tileX;
+        float u2 = ((float)(i + 1) / segments) * tileX;
+
         glBegin(GL_QUADS);
 
         // --- BAND 1: Main White/Silver Fabric (Bottom to hBase) ---
-        glColor3f(0.85f, 0.87f, 0.90f);
-        glNormal3f(sin1, -0.2f, cos1); glVertex3f(sin1 * rBase, hBase, cos1 * rBase);
-        glNormal3f(sin2, -0.2f, cos2); glVertex3f(sin2 * rBase, hBase, cos2 * rBase);
-        glNormal3f(sin2, -0.2f, cos2); glVertex3f(sin2 * botR, 0.0f, cos2 * botR);
-        glNormal3f(sin1, -0.2f, cos1); glVertex3f(sin1 * botR, 0.0f, cos1 * botR);
+        applyElementColour();
+        glNormal3f(sin1, -0.2f, cos1); glTexCoord2f(u1, v1); glVertex3f(sin1 * rBase, hBase, cos1 * rBase);
+        glNormal3f(sin2, -0.2f, cos2); glTexCoord2f(u2, v1); glVertex3f(sin2 * rBase, hBase, cos2 * rBase);
+        glNormal3f(sin2, -0.2f, cos2); glTexCoord2f(u2, v0); glVertex3f(sin2 * botR, 0.0f, cos2 * botR);
+        glNormal3f(sin1, -0.2f, cos1); glTexCoord2f(u1, v0); glVertex3f(sin1 * botR, 0.0f, cos1 * botR);
 
         // --- BAND 2: Light Blue Inner Trim (hBase to hBlue) ---
         glColor3f(0.55f, 0.65f, 0.80f);
-        glNormal3f(sin1, -0.2f, cos1); glVertex3f(sin1 * rBlue, hBlue, cos1 * rBlue);
-        glNormal3f(sin2, -0.2f, cos2); glVertex3f(sin2 * rBlue, hBlue, cos2 * rBlue);
-        glNormal3f(sin2, -0.2f, cos2); glVertex3f(sin2 * rBase, hBase, cos2 * rBase);
-        glNormal3f(sin1, -0.2f, cos1); glVertex3f(sin1 * rBase, hBase, cos1 * rBase);
+        glNormal3f(sin1, -0.2f, cos1); glTexCoord2f(u1, v2); glVertex3f(sin1 * rBlue, hBlue, cos1 * rBlue);
+        glNormal3f(sin2, -0.2f, cos2); glTexCoord2f(u2, v2); glVertex3f(sin2 * rBlue, hBlue, cos2 * rBlue);
+        glNormal3f(sin2, -0.2f, cos2); glTexCoord2f(u2, v1); glVertex3f(sin2 * rBase, hBase, cos2 * rBase);
+        glNormal3f(sin1, -0.2f, cos1); glTexCoord2f(u1, v1); glVertex3f(sin1 * rBase, hBase, cos1 * rBase);
 
         // --- BAND 3: Gold Outer Edge (hBlue to totalH) ---
         glColor3f(0.85f, 0.75f, 0.45f);
-        glNormal3f(sin1, -0.2f, cos1); glVertex3f(sin1 * topR, totalH, cos1 * topR);
-        glNormal3f(sin2, -0.2f, cos2); glVertex3f(sin2 * topR, totalH, cos2 * topR);
-        glNormal3f(sin2, -0.2f, cos2); glVertex3f(sin2 * rBlue, hBlue, cos2 * rBlue);
-        glNormal3f(sin1, -0.2f, cos1); glVertex3f(sin1 * rBlue, hBlue, cos1 * rBlue);
+        glNormal3f(sin1, -0.2f, cos1); glTexCoord2f(u1, v3); glVertex3f(sin1 * topR, totalH, cos1 * topR);
+        glNormal3f(sin2, -0.2f, cos2); glTexCoord2f(u2, v3); glVertex3f(sin2 * topR, totalH, cos2 * topR);
+        glNormal3f(sin2, -0.2f, cos2); glTexCoord2f(u2, v2); glVertex3f(sin2 * rBlue, hBlue, cos2 * rBlue);
+        glNormal3f(sin1, -0.2f, cos1); glTexCoord2f(u1, v2); glVertex3f(sin1 * rBlue, hBlue, cos1 * rBlue);
 
         glEnd();
     }
@@ -1792,6 +1842,8 @@ void drawFlowingRibbon(float width, float length, float timeOffset)
 void drawTorso()
 {
     bool useRobeTex = (texMode == 0 && texRobe != 0);
+    bool useLapelTex = (texMode == 0 && texLapel != 0);
+    bool useJewelTex = (texMode == 0 && texJewelry != 0);
 
     glPushMatrix();
 
@@ -1817,14 +1869,13 @@ void drawTorso()
 
     // Curved V-Neck Collar on the chest
     glColor3f(0.85f, 0.87f, 0.90f);
-
     glPushMatrix();
-    if (useRobeTex) {
-        glEnable(GL_TEXTURE_2D);
-        glBindTexture(GL_TEXTURE_2D, texRobe);
-    }
+    //if (useLapelTex) {
+    //    glEnable(GL_TEXTURE_2D);
+    //    glBindTexture(GL_TEXTURE_2D, texLapel);
+    //}
+    glPushMatrix();
     // Left Lapel
-    glPushMatrix();
     glTranslatef(-0.08f, 2.46f, 0.20f);
     glRotatef(35.0f, 0.0f, 0.0f, 1.0f);
     glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
@@ -1838,12 +1889,21 @@ void drawTorso()
     glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
     drawCurvedLapel(0.04f, 0.10f, 0.025f, -0.05f, 0.0f);
     glPopMatrix();
-    if (useRobeTex) glDisable(GL_TEXTURE_2D);
+
+    // Torso Wrap Lapel
+    glPushMatrix();
+    glTranslatef(-0.09f, 2.17f, 0.18f);
+    glRotatef(-25.0f, 0.0f, 0.0f, 1.0f);
+    glRotatef(-15.0f, 0.0f, 1.0f, 0.0f);
+    glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
+    drawCurvedLapel(0.04f, 0.26f, 0.01f, -0.05f, -0.02f);
+    glPopMatrix();
+    //if (useLapelTex) glDisable(GL_TEXTURE_2D);
     glPopMatrix();
 
     // Chest Medallion & Teardrop Pendants
     glPushMatrix();
-    if (useRobeTex) { 
+    if (useJewelTex) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texJewelry);
     }
@@ -1890,21 +1950,7 @@ void drawTorso()
     gluSphere(quad, 1.0f, 10, 10);
     glPopMatrix();
 
-    if (useRobeTex) glDisable(GL_TEXTURE_2D);
-    glPopMatrix();
-
-    // Torso Wrap Lapel
-    glPushMatrix();
-    if (useRobeTex) {
-        glEnable(GL_TEXTURE_2D);
-        glBindTexture(GL_TEXTURE_2D, texRobe);
-    }
-    glTranslatef(-0.09f, 2.17f, 0.18f);
-    glRotatef(-25.0f, 0.0f, 0.0f, 1.0f);
-    glRotatef(-15.0f, 0.0f, 1.0f, 0.0f);
-    glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
-    drawCurvedLapel(0.04f, 0.26f, 0.01f, -0.05f, -0.02f);
-    if (useRobeTex) glDisable(GL_TEXTURE_2D);
+    if (useJewelTex) glDisable(GL_TEXTURE_2D);
     glPopMatrix();
 
     // 2. Flipped High Collar (Single Banded Layer)
@@ -2134,9 +2180,16 @@ void drawCharacter()
         attackArmOffset = sinf(attackTimer) * -75.0f;
     }
 
-    // ---- Root transform: idle bob + torso rotation ----
+    // ---- Root transform: Position + Facing + Idle bob + Torso rotation ----
     glPushMatrix();
-    glTranslatef(0.0f, idleBob, 0.0f);
+
+    // 1. Move him to his actual world position
+    glTranslatef(charX, idleBob, charZ);
+
+    // 2. Rotate character to face the direction he is walking
+    glRotatef(charFacing, 0.0f, 1.0f, 0.0f);
+    
+    // 3. Torso Rotation
     glRotatef(torsoAngle, 0.0f, 1.0f, 0.0f);
 
     // ================================================
@@ -2224,6 +2277,7 @@ void drawCharacter()
     // ================================================
     //  ARMS 
     // ================================================
+    // 
     // Right arm: interactive + attack animation
     drawArm(armAngle + attackArmOffset, 1.0f);
     // Left arm: mirrored, slight default drape
@@ -2303,22 +2357,24 @@ void drawGround()
     glDisable(GL_LIGHTING);
     glColor3f(0.22f, 0.22f, 0.28f);
 
+    float bounds = 25.0f; //platform size
+
     glBegin(GL_QUADS);
-    glVertex3f(-6.0f, 0.0f, -6.0f);
-    glVertex3f(6.0f, 0.0f, -6.0f);
-    glVertex3f(6.0f, 0.0f, 6.0f);
-    glVertex3f(-6.0f, 0.0f, 6.0f);
+    glVertex3f(-bounds, 0.0f, -bounds);
+    glVertex3f(bounds, 0.0f, -bounds);
+    glVertex3f(bounds, 0.0f, bounds);
+    glVertex3f(-bounds, 0.0f, bounds);
     glEnd();
 
     // Grid lines for visual reference
     glColor3f(0.30f, 0.30f, 0.36f);
     glBegin(GL_LINES);
-    for (int i = -6; i <= 6; i++)
+    for (int i = -(int)bounds; i <= (int)bounds; i += 2)
     {
-        glVertex3f((float)i, 0.01f, -6.0f);
-        glVertex3f((float)i, 0.01f, 6.0f);
-        glVertex3f(-6.0f, 0.01f, (float)i);
-        glVertex3f(6.0f, 0.01f, (float)i);
+        glVertex3f((float)i, 0.01f, -bounds);
+        glVertex3f((float)i, 0.01f, bounds);
+        glVertex3f(-bounds, 0.01f, (float)i);
+        glVertex3f(bounds, 0.01f, (float)i);
     }
     glEnd();
 
@@ -2348,6 +2404,37 @@ float getDeltaTime()
 void display()
 {
     float dt = getDeltaTime();   // seconds since last frame (~0.016 at 60fps)
+
+    // --- Smooth WASD Movement Logic ---
+	float moveSpeed = 6.0f * dt; // Adjust value to move faster or slower (units per second)
+    float dx = 0.0f, dz = 0.0f;
+
+    if (GetAsyncKeyState('W') & 0x8000) dz -= 1.0f;
+    if (GetAsyncKeyState('S') & 0x8000) dz += 1.0f;
+    if (GetAsyncKeyState('A') & 0x8000) dx -= 1.0f;
+    if (GetAsyncKeyState('D') & 0x8000) dx += 1.0f;
+
+    if (dx != 0.0f || dz != 0.0f) {
+        // Normalize the vector
+        float length = sqrt(dx * dx + dz * dz);
+        dx /= length;
+        dz /= length;
+
+        charX += dx * moveSpeed;
+        charZ += dz * moveSpeed;
+        charFacing = atan2f(dx, dz) * 180.0f / PI;
+
+        // Walk animation
+        walkTimer += dt * 12.0f; // Speed of the footsteps
+        walkBlend += dt * 5.0f;  // Smoothly blend into walking
+        if (walkBlend > 1.0f) walkBlend = 1.0f;
+    }
+    else
+    {
+        // Smoothly slide back to a standing pose when let go WASD key
+        walkBlend -= dt * 5.0f;
+        if (walkBlend < 0.0f) walkBlend = 0.0f;
+    }
 
     // --- Update animation timers (all scaled by real elapsed time) ---
     if (idleOn)
@@ -2634,9 +2721,9 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow)
     gluQuadricTexture(quad, GL_TRUE); //allow textures map onto cylinders and spheres
 
     // Load BMP textures 
-    // App runs fine without them - just untextured
     glEnable(GL_TEXTURE_2D);
-    texRobe = loadBMP("Assets/robe2.bmp");
+    //texLapel = loadBMP("Assets/silk.bmp");
+    texRobe = loadBMP("Assets/silk2.bmp");
     texArmour = loadBMP("Assets/armour.bmp");
     texGauntlet = loadBMP("Assets/gauntlet.bmp");
     texApron = loadBMP("Assets/apron.bmp");
