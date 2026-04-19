@@ -23,6 +23,7 @@
 #include <gl/GL.h>
 #include <gl/GLU.h>
 #include <math.h>
+#include <cmath>
 
 #pragma comment(lib, "OpenGL32.lib")
 #pragma comment(lib, "GLU32.lib")
@@ -75,13 +76,13 @@ bool  lightOn = true;
 // ============================================================
 GLuint texRobe = 0;
 GLuint texArmour = 0;
+GLuint texApron = 0;
+GLuint texScale = 0;
 int    texMode = 0;   // 0=textured  1=colour only  (T key cycles)
 
 GLuint loadBMP(const char* filename)
 {
-    HBITMAP hBMP = (HBITMAP)LoadImageA(
-        NULL, filename, IMAGE_BITMAP, 0, 0,
-        LR_LOADFROMFILE | LR_CREATEDIBSECTION);
+    HBITMAP hBMP = (HBITMAP)LoadImageA(NULL, filename, IMAGE_BITMAP, 0, 0,LR_LOADFROMFILE | LR_CREATEDIBSECTION);
 
     if (!hBMP) return 0;   // file not found - app still runs untextured
 
@@ -266,47 +267,126 @@ void drawScale(float x, float y, float z)
 }
 
 // ============================================================
-//  Draw one floating dagger
-//  angle = orbit angle in degrees, radius = orbit radius
+//  Draw one large floating elemental sword
 // ============================================================
-//void drawDagger(float orbitAngle, float radius, bool isRed)
-//{
-//    glPushMatrix();
-//    // Orbit around character's torso
-//    glTranslatef(
-//        sinf(orbitAngle * PI / 180.0f) * radius,
-//        2.2f,
-//        cosf(orbitAngle * PI / 180.0f) * radius
-//    );
-//    glRotatef(orbitAngle + 90.0f, 0.0f, 1.0f, 0.0f); // face tangent
-//    glRotatef(30.0f, 1.0f, 0.0f, 0.0f);               // slight tilt
-//
-//    if (isRed)
-//        glColor3f(0.85f, 0.10f, 0.10f);
-//    else
-//        glColor3f(0.90f, 0.92f, 0.95f);
-//
-//    // Blade (thin elongated pyramid using triangles)
-//    glBegin(GL_TRIANGLES);
-//    glNormal3f(0.0f, 0.0f, 1.0f);
-//    glVertex3f(0.00f, 0.30f, 0.0f);  // tip
-//    glVertex3f(-0.03f, -0.15f, 0.0f);
-//    glVertex3f(0.03f, -0.15f, 0.0f);
-//    glEnd();
-//
-//    // Handle
-//    glColor3f(0.40f, 0.35f, 0.25f);
-//    glBegin(GL_QUADS);
-//    glVertex3f(-0.025f, -0.15f, 0.005f);
-//    glVertex3f(0.025f, -0.15f, 0.005f);
-//    glVertex3f(0.025f, -0.25f, 0.005f);
-//    glVertex3f(-0.025f, -0.25f, 0.005f);
-//    glEnd();
-//    glPopMatrix();
-//}
+// ============================================================
+//  3D SWORD DRAWING FUNCTIONS
+//  All swords now use proper 3D geometry with side faces.
+//  Tip points DOWNWARD (blade extends in -Y direction).
+//  Kept all 4 elemental concepts: Fire, Nature, Ice, Spirit.
+// ============================================================
+
+// Helper: draw a 3D box centered at origin, dimensions w x h x d
+void drawBox(float w, float h, float d)
+{
+    float hw = w * 0.5f, hh = h * 0.5f, hd = d * 0.5f;
+    glBegin(GL_QUADS);
+    // Front
+    glNormal3f(0, 0, 1);
+    glVertex3f(-hw, -hh, hd); glVertex3f(hw, -hh, hd);
+    glVertex3f(hw, hh, hd); glVertex3f(-hw, hh, hd);
+    // Back
+    glNormal3f(0, 0, -1);
+    glVertex3f(hw, -hh, -hd); glVertex3f(-hw, -hh, -hd);
+    glVertex3f(-hw, hh, -hd); glVertex3f(hw, hh, -hd);
+    // Left
+    glNormal3f(-1, 0, 0);
+    glVertex3f(-hw, -hh, -hd); glVertex3f(-hw, -hh, hd);
+    glVertex3f(-hw, hh, hd); glVertex3f(-hw, hh, -hd);
+    // Right
+    glNormal3f(1, 0, 0);
+    glVertex3f(hw, -hh, hd); glVertex3f(hw, -hh, -hd);
+    glVertex3f(hw, hh, -hd); glVertex3f(hw, hh, hd);
+    // Top
+    glNormal3f(0, 1, 0);
+    glVertex3f(-hw, hh, hd); glVertex3f(hw, hh, hd);
+    glVertex3f(hw, hh, -hd); glVertex3f(-hw, hh, -hd);
+    // Bottom
+    glNormal3f(0, -1, 0);
+    glVertex3f(-hw, -hh, -hd); glVertex3f(hw, -hh, -hd);
+    glVertex3f(hw, -hh, hd); glVertex3f(-hw, -hh, hd);
+    glEnd();
+}
+
+// Helper: draw a 3D tapered prism (blade shape) - base at y=0, tip at y=length
+//   baseW/baseD = width/depth at base, tipW/tipD = width/depth at tip
+void drawBladePrism(float baseW, float baseD, float tipW, float tipD, float length)
+{
+    float bx = baseW * 0.5f, bz = baseD * 0.5f;
+    float tx = tipW * 0.5f, tz = tipD * 0.5f;
+    glBegin(GL_QUADS);
+    // Front face
+    glNormal3f(0, 0, 1);
+    glVertex3f(-bx, 0, bz); glVertex3f(bx, 0, bz);
+    glVertex3f(tx, length, tz); glVertex3f(-tx, length, tz);
+    // Back face
+    glNormal3f(0, 0, -1);
+    glVertex3f(bx, 0, -bz); glVertex3f(-bx, 0, -bz);
+    glVertex3f(-tx, length, -tz); glVertex3f(tx, length, -tz);
+    // Left face
+    glNormal3f(-1, 0, 0);
+    glVertex3f(-bx, 0, -bz); glVertex3f(-bx, 0, bz);
+    glVertex3f(-tx, length, tz); glVertex3f(-tx, length, -tz);
+    // Right face
+    glNormal3f(1, 0, 0);
+    glVertex3f(bx, 0, bz); glVertex3f(bx, 0, -bz);
+    glVertex3f(tx, length, -tz); glVertex3f(tx, length, tz);
+    glEnd();
+    // Base cap
+    glBegin(GL_QUADS);
+    glNormal3f(0, -1, 0);
+    glVertex3f(-bx, 0, bz); glVertex3f(-bx, 0, -bz);
+    glVertex3f(bx, 0, -bz); glVertex3f(bx, 0, bz);
+    glEnd();
+    // Tip cap
+    glBegin(GL_QUADS);
+    glNormal3f(0, 1, 0);
+    glVertex3f(-tx, length, tz); glVertex3f(tx, length, tz);
+    glVertex3f(tx, length, -tz); glVertex3f(-tx, length, -tz);
+    glEnd();
+}
+
+// Helper: draw a 3D diamond-tapered blade (widest in middle)
+//   goes from y=0 to y=length, widest at y=midY
+void drawLeafBlade(float baseW, float midW, float baseD, float length, float midY)
+{
+    // Lower half: base -> mid
+    float bx = baseW * 0.5f, mx = midW * 0.5f, bz = baseD * 0.5f;
+    glBegin(GL_QUADS);
+    glNormal3f(0, 0, 1);
+    glVertex3f(-bx, 0, bz); glVertex3f(bx, 0, bz);
+    glVertex3f(mx, midY, bz); glVertex3f(-mx, midY, bz);
+    glNormal3f(0, 0, -1);
+    glVertex3f(bx, 0, -bz); glVertex3f(-bx, 0, -bz);
+    glVertex3f(-mx, midY, -bz); glVertex3f(mx, midY, -bz);
+    glNormal3f(-1, 0, 0);
+    glVertex3f(-bx, 0, -bz); glVertex3f(-bx, 0, bz);
+    glVertex3f(-mx, midY, bz); glVertex3f(-mx, midY, -bz);
+    glNormal3f(1, 0, 0);
+    glVertex3f(bx, 0, bz); glVertex3f(bx, 0, -bz);
+    glVertex3f(mx, midY, -bz); glVertex3f(mx, midY, bz);
+    glEnd();
+    // Upper half: mid -> tip
+    glBegin(GL_TRIANGLES);
+    glNormal3f(0, 0, 1);
+    glVertex3f(-mx, midY, bz); glVertex3f(mx, midY, bz); glVertex3f(0, length, 0);
+    glNormal3f(0, 0, -1);
+    glVertex3f(mx, midY, -bz); glVertex3f(-mx, midY, -bz); glVertex3f(0, length, 0);
+    glNormal3f(-1, 0, 0);
+    glVertex3f(-mx, midY, -bz); glVertex3f(-mx, midY, bz); glVertex3f(0, length, 0);
+    glNormal3f(1, 0, 0);
+    glVertex3f(mx, midY, bz); glVertex3f(mx, midY, -bz); glVertex3f(0, length, 0);
+    glEnd();
+    // Base cap
+    glBegin(GL_QUADS);
+    glNormal3f(0, -1, 0);
+    glVertex3f(-bx, 0, bz); glVertex3f(-bx, 0, -bz);
+    glVertex3f(bx, 0, -bz); glVertex3f(bx, 0, bz);
+    glEnd();
+}
 
 // ============================================================
-//  Draw one large floating elemental sword
+//  FIRE SWORD (Red) - Long thin blade, flame guard, tip DOWN
 // ============================================================
 // ============================================================
 //  3D SWORD DRAWING FUNCTIONS
@@ -528,6 +608,95 @@ void drawFireSword(float orbitAngle, float radius)
     // Flame spike
     glColor3f(1.0f, 0.30f, 0.04f);
     glPushMatrix();
+
+    // --- BLADE: Long 3D tapered prism, deep red ---
+    glColor3f(0.85f, 0.10f, 0.03f);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.05f, 0.0f); // blade starts just above guard
+    drawBladePrism(0.06f, 0.025f, 0.002f, 0.002f, 1.40f);
+    glPopMatrix();
+
+    // Blade edge highlight strip (bright orange center ridge)
+    glColor3f(1.00f, 0.55f, 0.10f);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.05f, 0.0f);
+    drawBladePrism(0.010f, 0.030f, 0.001f, 0.030f, 1.40f); // thin bright strip
+    glPopMatrix();
+
+    // --- FLAME TONGUES: 3D flame spikes along blade sides ---
+    glColor3f(1.0f, 0.35f, 0.04f);
+    for (int f = 0; f < 5; f++)
+    {
+        float fy = 0.20f + f * 0.22f;
+        float side = (f % 2 == 0) ? 1.0f : -1.0f;
+        glPushMatrix();
+        glTranslatef(side * 0.05f, fy, 0.0f);
+        glRotatef(side * -40.0f, 0.0f, 0.0f, 1.0f);
+        drawBladePrism(0.055f, 0.018f, 0.001f, 0.010f, 0.14f);
+        glPopMatrix();
+        // inner brighter core
+        glColor3f(1.0f, 0.70f, 0.20f);
+        glPushMatrix();
+        glTranslatef(side * 0.04f, fy + 0.02f, 0.0f);
+        glRotatef(side * -40.0f, 0.0f, 0.0f, 1.0f);
+        drawBladePrism(0.022f, 0.010f, 0.001f, 0.008f, 0.09f);
+        glPopMatrix();
+        glColor3f(1.0f, 0.35f, 0.04f);
+    }
+
+    // --- GUARD: Wide 3D gold crossguard with curved wing knobs ---
+    glColor3f(0.85f, 0.62f, 0.10f);
+    // Main bar
+    drawBox(0.55f, 0.07f, 0.07f);
+    // Left wing
+    glPushMatrix();
+    glTranslatef(-0.22f, 0.06f, 0.0f);
+    glRotatef(25.0f, 0.0f, 0.0f, 1.0f);
+    drawBox(0.16f, 0.055f, 0.055f);
+    glPopMatrix();
+    // Right wing
+    glPushMatrix();
+    glTranslatef(0.22f, 0.06f, 0.0f);
+    glRotatef(-25.0f, 0.0f, 0.0f, 1.0f);
+    drawBox(0.16f, 0.055f, 0.055f);
+    glPopMatrix();
+    // Wing tips (rounded knobs)
+    glColor3f(0.95f, 0.75f, 0.20f);
+    glPushMatrix(); glTranslatef(-0.34f, 0.10f, 0.0f); gluSphere(quad, 0.038f, 8, 8); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.34f, 0.10f, 0.0f); gluSphere(quad, 0.038f, 8, 8); glPopMatrix();
+    // Guard center gem
+    glColor3f(1.00f, 0.15f, 0.04f);
+    gluSphere(quad, 0.058f, 10, 10);
+
+    // --- HANDLE: 3D dark brown grip with gold bands ---
+    glColor3f(0.35f, 0.15f, 0.04f);
+    glPushMatrix();
+    glTranslatef(0.0f, -0.30f, 0.0f);
+    glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+    gluCylinder(quad, 0.038f, 0.032f, 0.30f, 10, 3);
+    glPopMatrix();
+    // Grip end caps
+    glColor3f(0.28f, 0.10f, 0.02f);
+    glPushMatrix(); glTranslatef(0.0f, -0.01f, 0.0f); glRotatef(90.0f, 1, 0, 0); gluDisk(quad, 0, 0.038f, 10, 1); glPopMatrix();
+    glPushMatrix(); glTranslatef(0.0f, -0.30f, 0.0f); glRotatef(-90.0f, 1, 0, 0); gluDisk(quad, 0, 0.032f, 10, 1); glPopMatrix();
+    // Gold grip bands
+    glColor3f(0.88f, 0.66f, 0.12f);
+    for (int b = 0; b < 3; b++) {
+        glPushMatrix();
+        glTranslatef(0.0f, -0.10f - b * 0.08f, 0.0f);
+        glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+        gluCylinder(quad, 0.044f, 0.044f, 0.016f, 10, 1);
+        gluDisk(quad, 0, 0.044f, 10, 1);
+        glTranslatef(0, 0, 0.016f); gluDisk(quad, 0, 0.044f, 10, 1);
+        glPopMatrix();
+    }
+
+    // --- POMMEL: Gold sphere with downward flame spike ---
+    glColor3f(0.85f, 0.62f, 0.10f);
+    glPushMatrix(); glTranslatef(0.0f, -0.34f, 0.0f); gluSphere(quad, 0.062f, 12, 10); glPopMatrix();
+    // Flame spike
+    glColor3f(1.0f, 0.30f, 0.04f);
+    glPushMatrix();
     glTranslatef(0.0f, -0.44f, 0.0f);
     glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
     gluCylinder(quad, 0.022f, 0.001f, 0.15f, 8, 2);
@@ -544,7 +713,7 @@ void drawNatureSword(float orbitAngle, float radius)
     glPushMatrix();
     glTranslatef(
         sinf(orbitAngle * PI / 180.0f) * radius,
-        2.0f,
+        3.0f,
         cosf(orbitAngle * PI / 180.0f) * radius
     );
     glRotatef(orbitAngle + 90.0f, 0.0f, 1.0f, 0.0f);
@@ -639,7 +808,7 @@ void drawIceSword(float orbitAngle, float radius)
     glPushMatrix();
     glTranslatef(
         sinf(orbitAngle * PI / 180.0f) * radius,
-        2.0f,
+        3.0f,
         cosf(orbitAngle * PI / 180.0f) * radius
     );
     glRotatef(orbitAngle + 90.0f, 0.0f, 1.0f, 0.0f);
@@ -748,7 +917,7 @@ void drawSpiritSword(float orbitAngle, float radius)
     glPushMatrix();
     glTranslatef(
         sinf(orbitAngle * PI / 180.0f) * radius,
-        2.0f,
+        3.0f,
         cosf(orbitAngle * PI / 180.0f) * radius
     );
     glRotatef(orbitAngle + 90.0f, 0.0f, 1.0f, 0.0f);
@@ -762,11 +931,11 @@ void drawSpiritSword(float orbitAngle, float radius)
     drawBladePrism(0.024f, 0.018f, 0.001f, 0.001f, 1.50f);
     glPopMatrix();
 
-    // Pure white glint edge
-    glColor3f(1.0f, 1.0f, 1.0f);
+    // --- POMMEL (Base of handle) ---
+    glColor3f(0.80f, 0.68f, 0.28f); // Gold
     glPushMatrix();
-    glTranslatef(0.0f, 0.05f, 0.0f);
-    drawBladePrism(0.006f, 0.020f, 0.001f, 0.020f, 1.50f);
+    glTranslatef(0.0f, -0.20f, 0.0f);
+    gluSphere(quad, 0.04f, 10, 8);
     glPopMatrix();
 
     // --- GUARD: Delicate 3D filigree crossguard ---
@@ -866,30 +1035,53 @@ void drawSword(float orbitAngle, float radius)
 // ============================================================
 void drawHalo()
 {
-    int   segments = 32;
-    float radius = 0.70f;
-    float segW = 0.06f;
-    float segH = 0.04f;
+    int   segments = 48;      // more segments = smoother ring
+    float innerR = 0.62f;
+    float outerR = 0.72f;
 
-    glColor3f(0.95f, 0.90f, 0.70f); // gold tint
+    //glColor3f(0.95f, 0.92f, 0.72f); // warm gold
+    applyElementColour();
 
+    // Draw as a flat ring (annulus) in the XZ plane
+    // using GL_QUADS between inner and outer radius
+    glBegin(GL_QUADS);
     for (int i = 0; i < segments; i++)
     {
-        float angle = (float)i / segments * 360.0f;
-        glPushMatrix();
-        glRotatef(angle, 0.0f, 0.0f, 1.0f);
-        glTranslatef(radius, 0.0f, 0.0f);
-        glRotatef(angle, 0.0f, 0.0f, 1.0f); // keep segment upright
+        float a1 = (float)i / segments * 2.0f * PI;
+        float a2 = (float)(i + 1) / segments * 2.0f * PI;
 
-        glBegin(GL_QUADS);
-        glNormal3f(0.0f, 0.0f, 1.0f);
-        glVertex3f(-segW * 0.5f, -segH * 0.5f, 0.0f);
-        glVertex3f(segW * 0.5f, -segH * 0.5f, 0.0f);
-        glVertex3f(segW * 0.5f, segH * 0.5f, 0.0f);
-        glVertex3f(-segW * 0.5f, segH * 0.5f, 0.0f);
-        glEnd();
-        glPopMatrix();
+        float ix1 = cosf(a1) * innerR;  float iz1 = sinf(a1) * innerR;
+        float ix2 = cosf(a2) * innerR;  float iz2 = sinf(a2) * innerR;
+        float ox1 = cosf(a1) * outerR;  float oz1 = sinf(a1) * outerR;
+        float ox2 = cosf(a2) * outerR;  float oz2 = sinf(a2) * outerR;
+
+        glNormal3f(0.0f, 1.0f, 0.0f); // flat horizontal face up
+
+        glVertex3f(ox1, 0.0f, oz1);
+        glVertex3f(ox2, 0.0f, oz2);
+        glVertex3f(ix2, 0.0f, iz2);
+        glVertex3f(ix1, 0.0f, iz1);
     }
+    glEnd();
+
+    // Thin rim on the outer edge for a 3D feel
+    glColor3f(0.80f, 0.70f, 0.40f);
+    glBegin(GL_QUADS);
+    for (int i = 0; i < segments; i++)
+    {
+        float a1 = (float)i / segments * 2.0f * PI;
+        float a2 = (float)(i + 1) / segments * 2.0f * PI;
+
+        float x1 = cosf(a1) * outerR;  float z1 = sinf(a1) * outerR;
+        float x2 = cosf(a2) * outerR;  float z2 = sinf(a2) * outerR;
+
+        glNormal3f(cosf(a1), 0.0f, sinf(a1));
+        glVertex3f(x1, 0.02f, z1);
+        glVertex3f(x2, 0.02f, z2);
+        glVertex3f(x2, -0.02f, z2);
+        glVertex3f(x1, -0.02f, z1);
+    }
+    glEnd();
 }
 
 // ============================================================
@@ -900,53 +1092,78 @@ void drawHalo()
 // ============================================================
 
 // ============================================================
-//  Custom Geometry: Flowing Sleeve
+//  Custom Geometry: Curved Flowing Sleeve
 // ============================================================
 void drawSleeve(float rTop, float rFront, float rBack, float hFront, float hBack)
 {
-    int segments = 32;
-    glBegin(GL_QUADS);
-    for (int i = 0; i < segments; i++)
+    int slices = 32;
+    int stacks = 16;
+
+    for (int j = 0; j < stacks; j++)
     {
-        // Calculate angles for the current quad
-        float theta1 = (float)i / segments * 2.0f * PI;
-        float theta2 = (float)(i + 1) / segments * 2.0f * PI;
+        // 'v' goes from 0.0 (top of arm) to 1.0 (bottom hem)
+        float v1 = (float)j / stacks;
+        float v2 = (float)(j + 1) / stacks;
 
-        // 't' is 0.0 at the front (Z+) and 1.0 at the back (Z-)
-        // We use this to smoothly blend between the short front and long back!
-        float t1 = (1.0f - cosf(theta1)) * 0.5f;
-        float t2 = (1.0f - cosf(theta2)) * 0.5f;
+        // EXPONENTIAL CURVE: This is the magic! 
+        // Using v^2 means the fabric stays tight on the upper arm, 
+        // and aggressively flares out only at the bottom hem!
+        float curve1 = v1 * v1;
+        float curve2 = v2 * v2;
 
-        // Calculate dynamic bottom radius and height based on angle
-        float rBot1 = rFront + (rBack - rFront) * t1;
-        float rBot2 = rFront + (rBack - rFront) * t2;
-        float h1 = hFront + (hBack - hFront) * t1;
-        float h2 = hFront + (hBack - hFront) * t2;
+        glBegin(GL_QUADS);
+        for (int i = 0; i < slices; i++)
+        {
+            float theta1 = (float)i / slices * 2.0f * PI;
+            float theta2 = (float)(i + 1) / slices * 2.0f * PI;
 
-        // Calculate X and Z coordinates
-        float tx1 = sinf(theta1) * rTop;  float tz1 = cosf(theta1) * rTop;
-        float tx2 = sinf(theta2) * rTop;  float tz2 = cosf(theta2) * rTop;
-        float bx1 = sinf(theta1) * rBot1; float bz1 = cosf(theta1) * rBot1;
-        float bx2 = sinf(theta2) * rBot2; float bz2 = cosf(theta2) * rBot2;
+            // Front-to-back blend (0.0 at front, 1.0 at back)
+            float t1 = (1.0f - cosf(theta1)) * 0.5f;
+            float t2 = (1.0f - cosf(theta2)) * 0.5f;
 
-        // Draw the curved panel with smooth shading normals
-        glNormal3f(sinf(theta1), 0.2f, cosf(theta1));
-        glTexCoord2f((float)i / segments, 1.0f);
-        glVertex3f(tx1, 0.0f, tz1);
+            // Target bottom radii and target heights
+            float rBotTarget1 = rFront + (rBack - rFront) * t1;
+            float rBotTarget2 = rFront + (rBack - rFront) * t2;
+            float hTarget1 = hFront + (hBack - hFront) * t1;
+            float hTarget2 = hFront + (hBack - hFront) * t2;
 
-        glNormal3f(sinf(theta2), 0.2f, cosf(theta2));
-        glTexCoord2f((float)(i + 1) / segments, 1.0f);
-        glVertex3f(tx2, 0.0f, tz2);
+            // Apply the exponential curve to the radius
+            float curR1_top = rTop + (rBotTarget1 - rTop) * curve1;
+            float curR2_top = rTop + (rBotTarget2 - rTop) * curve1;
+            float curR1_bot = rTop + (rBotTarget1 - rTop) * curve2;
+            float curR2_bot = rTop + (rBotTarget2 - rTop) * curve2;
 
-        glNormal3f(sinf(theta2), 0.2f, cosf(theta2));
-        glTexCoord2f((float)(i + 1) / segments, 0.0f);
-        glVertex3f(bx2, -h2, bz2);
+            // Calculate current heights
+            float y1_top = -hTarget1 * v1;
+            float y2_top = -hTarget2 * v1;
+            float y1_bot = -hTarget1 * v2;
+            float y2_bot = -hTarget2 * v2;
 
-        glNormal3f(sinf(theta1), 0.2f, cosf(theta1));
-        glTexCoord2f((float)i / segments, 0.0f);
-        glVertex3f(bx1, -h1, bz1);
+            // Calculate X and Z coordinates
+            float tx1 = sinf(theta1) * curR1_top; float tz1 = cosf(theta1) * curR1_top;
+            float tx2 = sinf(theta2) * curR2_top; float tz2 = cosf(theta2) * curR2_top;
+            float bx1 = sinf(theta1) * curR1_bot; float bz1 = cosf(theta1) * curR1_bot;
+            float bx2 = sinf(theta2) * curR2_bot; float bz2 = cosf(theta2) * curR2_bot;
+
+            // Draw the beautifully curved quad!
+            glNormal3f(sinf(theta1), 0.2f, cosf(theta1));
+            glTexCoord2f((float)i / slices, 1.0f - v1);
+            glVertex3f(tx1, y1_top, tz1);
+
+            glNormal3f(sinf(theta2), 0.2f, cosf(theta2));
+            glTexCoord2f((float)(i + 1) / slices, 1.0f - v1);
+            glVertex3f(tx2, y2_top, tz2);
+
+            glNormal3f(sinf(theta2), 0.2f, cosf(theta2));
+            glTexCoord2f((float)(i + 1) / slices, 1.0f - v2);
+            glVertex3f(bx2, y2_bot, bz2);
+
+            glNormal3f(sinf(theta1), 0.2f, cosf(theta1));
+            glTexCoord2f((float)i / slices, 1.0f - v2);
+            glVertex3f(bx1, y1_bot, bz1);
+        }
+        glEnd();
     }
-    glEnd();
 }
 
 // ============================================================
@@ -956,49 +1173,64 @@ void drawSleeve(float rTop, float rFront, float rBack, float hFront, float hBack
 void drawArm(float shoulderAngle, float mirror)
 {
     glPushMatrix();
-    glTranslatef(mirror * 0.39f, 2.38f, 0.0f); // shoulder position
+    glTranslatef(mirror * 0.36f, 2.40f, 0.0f); // Shoulder socket position
     glRotatef(shoulderAngle, 1.0f, 0.0f, 0.0f);
 
-    // Upper arm (Hidden inside sleeves)
-    glColor3f(0.70f, 0.72f, 0.76f); 
+    // 1. Upper arm bone (Hidden inside sleeves)
+    glColor3f(0.70f, 0.72f, 0.76f);
     glPushMatrix();
-    glRotatef(90.0f, 1.0f, 0.0f, 0.0f); 
-    gluCylinder(quad, 0.10f, 0.09f, 0.30f, 10, 4);
+    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
+    gluCylinder(quad, 0.08f, 0.07f, 0.30f, 10, 4);
     glPopMatrix();
 
-    // Flowing Sleeves (Outer Layer)
-
-    applyElementColour(); // Same colour with element
-	bool useRobeTex = (texMode == 0 && texRobe != 0); // Only use texture if in textured mode and texture loaded successfully
+    // 2. Flowing Sleeves (Outer Layer)
+    bool useRobeTex = (texMode == 0 && texRobe != 0);
     if (useRobeTex) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texRobe);
     }
 
     glPushMatrix();
-    // Flare the sleeve slightly outwards away from the body
+    // Pull the sleeve up to the collarbone height
+    glTranslatef(0.0f, 0.13f, 0.0f);
+
     if (idleOn) {
         glRotatef(sinf(idleTimer * 0.7f) * 1.5f, 0.0f, 0.0f, 1.0f);
     }
-    glRotatef(mirror * 10.0f, 0.0f, 0.0f, 1.0f);
-    // Draw sleeve: Top Radius (0.12), Front Radius (0.18), Back Radius (0.35)
-    //              Front Length (0.35 - clears elbow), Back Length (1.00 - drapes)
-    drawSleeve(0.12f, 0.18f, 0.35f, 0.35f, 1.00f);
+
+    // Very slight outward tilt so it falls naturally
+    glRotatef(mirror * 3.0f, 0.0f, 0.0f, 1.0f);
+
+    // Pass 0: Gold - innermost (drawn first, smallest radius)
+    glColor3f(0.80f, 0.66f, 0.25f);
+    glPushMatrix();
+    glTranslatef(0.0f, -0.02f, 0.0f);
+    drawSleeve(0.10f - 0.016f, 0.09f - 0.016f, 0.26f - 0.016f, 0.35f, 1.10f);
+    glPopMatrix();
+
+    // Pass 1: Blue - middle
+    glColor3f(0.52f, 0.68f, 0.85f);
+    drawSleeve(0.10f - 0.008f, 0.09f - 0.008f, 0.26f - 0.008f, 0.35f, 1.10f);
+
+    // Pass 2: Element colour - outermost (drawn last, largest, dominates)
+    applyElementColour();
+    drawSleeve(0.10f, 0.09f, 0.26f, 0.35f, 1.10f);
+
     glPopMatrix();
 
     if (useRobeTex) glDisable(GL_TEXTURE_2D);
 
-    // Elbow joint sphere
+    // 3. Elbow joint sphere
     glPushMatrix();
     glTranslatef(0.0f, -0.30f, 0.0f);
     glColor3f(0.70f, 0.72f, 0.76f);
-    gluSphere(quad, 0.09f, 10, 8);
+    gluSphere(quad, 0.08f, 10, 8);
     glPopMatrix();
 
-    // Lower arm (fixed at 15 degrees for natural pose) (Emerges from the short front of the sleeve)
+    // 4. Lower arm (Emerges cleanly from the front slit)
     glPushMatrix();
     glTranslatef(0.0f, -0.30f, 0.0f);
-    glRotatef(-15.0f, 1.0f, 0.0f, 0.0f); //Bends forward naturally
+    glRotatef(-15.0f, 1.0f, 0.0f, 0.0f);
     glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
 
     // Forearm plate
@@ -1017,18 +1249,168 @@ void drawArm(float shoulderAngle, float mirror)
     // 5. Hand / Wrist
     glPushMatrix();
     glTranslatef(0.0f, 0.0f, 0.38f);
-    glColor3f(0.82f, 0.75f, 0.68f); // Skin tone matching neck
+    glColor3f(0.82f, 0.75f, 0.68f);
     gluSphere(quad, 0.07f, 10, 8);
     glPopMatrix();
 
     glPopMatrix(); // End lower arm
-
     glPopMatrix(); // End whole arm
 }
 
 // ============================================================
 //                   CLOTHING AND TORSO PARTS
 // ============================================================
+
+// ============================================================
+//  Custom Geometry: Flipped High Collar
+// ============================================================
+void drawFlippedCollar()
+{
+    int segments = 24;
+    float startAngle = 40.0f;
+    float endAngle = 320.0f;
+    float angleStep = (endAngle - startAngle) / segments;
+
+    float botR = 0.13f;
+    float topR = 0.22f;
+    float totalH = 0.25f;
+
+    // Define the heights of our horizontal stripes (trim thickness)
+    float hBase = 0.19f;  // 0.0 to 0.19 is the main White fabric
+    float hBlue = 0.23f;  // 0.19 to 0.23 is the inner Light Blue line
+                          // 0.23 to 0.25 is the outer Gold edge
+
+    // Calculate radius at these specific heights to keep the slant straight
+    float rBase = botR + (topR - botR) * (hBase / totalH);
+    float rBlue = botR + (topR - botR) * (hBlue / totalH);
+
+    for (int i = 0; i < segments; i++)
+    {
+        float a1 = (startAngle + i * angleStep) * PI / 180.0f;
+        float a2 = (startAngle + (i + 1) * angleStep) * PI / 180.0f;
+
+        float cos1 = cosf(a1); float sin1 = sinf(a1);
+        float cos2 = cosf(a2); float sin2 = sinf(a2);
+
+        glBegin(GL_QUADS);
+
+        // --- BAND 1: Main White/Silver Fabric (Bottom to hBase) ---
+        glColor3f(0.85f, 0.87f, 0.90f);
+        glNormal3f(sin1, -0.2f, cos1); glVertex3f(sin1 * rBase, hBase, cos1 * rBase);
+        glNormal3f(sin2, -0.2f, cos2); glVertex3f(sin2 * rBase, hBase, cos2 * rBase);
+        glNormal3f(sin2, -0.2f, cos2); glVertex3f(sin2 * botR, 0.0f, cos2 * botR);
+        glNormal3f(sin1, -0.2f, cos1); glVertex3f(sin1 * botR, 0.0f, cos1 * botR);
+
+        // --- BAND 2: Light Blue Inner Trim (hBase to hBlue) ---
+        glColor3f(0.55f, 0.65f, 0.80f);
+        glNormal3f(sin1, -0.2f, cos1); glVertex3f(sin1 * rBlue, hBlue, cos1 * rBlue);
+        glNormal3f(sin2, -0.2f, cos2); glVertex3f(sin2 * rBlue, hBlue, cos2 * rBlue);
+        glNormal3f(sin2, -0.2f, cos2); glVertex3f(sin2 * rBase, hBase, cos2 * rBase);
+        glNormal3f(sin1, -0.2f, cos1); glVertex3f(sin1 * rBase, hBase, cos1 * rBase);
+
+        // --- BAND 3: Gold Outer Edge (hBlue to totalH) ---
+        glColor3f(0.80f, 0.68f, 0.28f);
+        glNormal3f(sin1, -0.2f, cos1); glVertex3f(sin1 * topR, totalH, cos1 * topR);
+        glNormal3f(sin2, -0.2f, cos2); glVertex3f(sin2 * topR, totalH, cos2 * topR);
+        glNormal3f(sin2, -0.2f, cos2); glVertex3f(sin2 * rBlue, hBlue, cos2 * rBlue);
+        glNormal3f(sin1, -0.2f, cos1); glVertex3f(sin1 * rBlue, hBlue, cos1 * rBlue);
+
+        glEnd();
+    }
+}
+
+// ============================================================
+//  Custom Geometry: Sharp Wing Pauldrons
+// ============================================================
+void drawWingPauldron(float expand)
+{
+    glPushMatrix();
+    glScalef(0.32f + expand, 0.015f + expand, 0.40f + expand);
+
+    // 45-degree rotation to make it diamond
+    glRotatef(45.0f, 0.0f, 0.0f, 1.0f);
+
+    // Base radius 1.0, Tip 0.0, 4 segments = pyrmaid
+    gluCylinder(quad, 1.0f, 0.0f, 1.0f, 4, 1);
+    glPopMatrix();
+}
+
+// ============================================================
+//  Custom Geometry: Shoulder Extensions
+// ============================================================
+void drawShoulderExtensions()
+{
+    float tipX = 0.56f;
+    float zEdge = 0.23f;
+
+    // --- 1. BACK CAPELET ---
+    glPushMatrix();
+    glTranslatef(0.0f, 2.53f, 0.0f);
+
+    glBegin(GL_TRIANGLES);
+    glNormal3f(0.0f, -0.2f, -1.0f);
+
+    // Left Flap (Maps U: 0.0->0.35, V: 1.0->0.6)
+    glTexCoord2f(0.35f, 1.0f); glVertex3f(-0.16f, 0.05f, -zEdge);
+    glTexCoord2f(0.15f, 0.6f); glVertex3f(-0.30f, -0.38f, -0.15f);
+    glTexCoord2f(0.00f, 1.0f); glVertex3f(-tipX, 0.0f, 0.0f);
+
+    // Right Flap (Maps U: 0.65->1.0, V: 1.0->0.6)
+    glTexCoord2f(1.00f, 1.0f); glVertex3f(tipX, 0.0f, 0.0f);
+    glTexCoord2f(0.85f, 0.6f); glVertex3f(0.30f, -0.38f, -0.15f);
+    glTexCoord2f(0.65f, 1.0f); glVertex3f(0.16f, 0.05f, -zEdge);
+
+    // Center Triangle (Maps U: 0.35->0.65, V: 1.0->0.5)
+    glTexCoord2f(0.65f, 1.0f); glVertex3f(0.16f, 0.0f, -zEdge);
+    glTexCoord2f(0.50f, 0.5f); glVertex3f(0.0f, -0.50f, -0.20f);
+    glTexCoord2f(0.35f, 1.0f); glVertex3f(-0.16f, 0.0f, -zEdge);
+
+    // Connecting Webs 
+    glTexCoord2f(0.35f, 1.0f); glVertex3f(-0.16f, 0.05f, -zEdge);
+    glTexCoord2f(0.50f, 0.5f); glVertex3f(0.0f, -0.50f, -0.20f);
+    glTexCoord2f(0.15f, 0.6f); glVertex3f(-0.30f, -0.38f, -0.15f);
+
+    glTexCoord2f(0.65f, 1.0f); glVertex3f(0.16f, 0.05f, -zEdge);
+    glTexCoord2f(0.85f, 0.6f); glVertex3f(0.30f, -0.38f, -0.15f);
+    glTexCoord2f(0.50f, 0.5f); glVertex3f(0.0f, -0.50f, -0.20f);
+
+    glEnd();
+    glPopMatrix();
+
+// --- 2. FRONT LAPELS ---
+    for (int side = -1; side <= 1; side += 2)
+    {
+        glPushMatrix();
+        glTranslatef(side * 0.16f, 2.53f, 0.0f);
+
+        glBegin(GL_TRIANGLES);
+        glNormal3f(0.0f, -0.2f, 1.0f);
+
+        float relTipX = 0.40f;
+
+        if (side == -1) {
+            // Left Chest Lapel
+            glTexCoord2f(0.0f, 1.0f);  glVertex3f(-relTipX, 0.0f, 0.0f);
+            
+            // CHANGED: Pushed X slightly wider (-0.12f) and Z significantly forward (0.26f) 
+            // so it acts as an outer cape layer that safely clears the thick sleeve!
+            glTexCoord2f(0.2f, 0.65f); glVertex3f(-0.12f, -0.35f, 0.26f); 
+            
+            glTexCoord2f(0.4f, 1.0f);  glVertex3f(0.0f, 0.05f, zEdge);
+        }
+        else {
+            // Right Chest Lapel
+            glTexCoord2f(0.6f, 1.0f);  glVertex3f(0.0f, 0.05f, zEdge);
+            
+            // CHANGED: Mirrored the new wider, forward-pushed drape
+            glTexCoord2f(0.8f, 0.65f); glVertex3f(0.12f, -0.35f, 0.26f);  
+            
+            glTexCoord2f(1.0f, 1.0f);  glVertex3f(relTipX, 0.0f, 0.0f);
+        }
+        glEnd();
+        glPopMatrix();
+    }
+}
 
 // ============================================================
 //  Helper: Calculate dynamic hemline height based on angle
@@ -1064,55 +1446,217 @@ float getHemHeight(float angleDegrees, float baseHeight)
 // ============================================================
 void drawOpenRobe(float topRadius, float bottomRadius, float maxDrop)
 {
-    int segments = 64;         // DOUBLED the segments for a smoother physical curve
+    int   segments = 64;
     float startAngle = 45.0f;
     float endAngle = 315.0f;
     float angleStep = (endAngle - startAngle) / segments;
 
-    glBegin(GL_QUADS);
-    for (int i = 0; i < segments; i++)
+    // We draw this loop 3 times with different radius offsets and colours.
+    // A small struct drives all 3 passes cleanly.
+    struct Pass { float dTop; float dBot; float r; float g; float b; bool useElement; };
+    Pass passes[4] = {
+        { -0.010f, -0.018f, 0.00f, 0.00f, 0.00f, true  }, // element inner (smallest, inner)
+        {  0.000f,  0.000f, 0.80f, 0.66f, 0.25f, false }, // gold
+        {  0.018f,  0.022f, 0.52f, 0.68f, 0.85f, false }, // blue
+        {  0.035f,  0.041f, 0.00f, 0.00f, 0.00f, true  }, // element outer (largest, outside)
+    };
+
+    for (int p = 0; p < 4; p++)
     {
-        float deg1 = startAngle + i * angleStep;
-        float deg2 = startAngle + (i + 1) * angleStep;
+        if (passes[p].useElement)
+            applyElementColour();
+        else
+            glColor3f(passes[p].r, passes[p].g, passes[p].b);
 
-        float a1 = deg1 * PI / 180.0f;
-        float a2 = deg2 * PI / 180.0f;
+        float tR = topRadius + passes[p].dTop;
+        float bR = bottomRadius + passes[p].dBot;
 
-        float tX1 = sinf(a1) * topRadius; float tZ1 = cosf(a1) * topRadius;
-        float tX2 = sinf(a2) * topRadius; float tZ2 = cosf(a2) * topRadius;
+        glBegin(GL_QUADS);
+        for (int i = 0; i < segments; i++)
+        {
+            float deg1 = startAngle + i * angleStep;
+            float deg2 = startAngle + (i + 1) * angleStep;
+            float a1 = deg1 * PI / 180.0f;
+            float a2 = deg2 * PI / 180.0f;
 
-        float bX1 = sinf(a1) * bottomRadius; float bZ1 = cosf(a1) * bottomRadius;
-        float bX2 = sinf(a2) * bottomRadius; float bZ2 = cosf(a2) * bottomRadius;
+            float tX1 = sinf(a1) * tR;  float tZ1 = cosf(a1) * tR;
+            float tX2 = sinf(a2) * tR;  float tZ2 = cosf(a2) * tR;
+            float bX1 = sinf(a1) * bR;  float bZ1 = cosf(a1) * bR;
+            float bX2 = sinf(a2) * bR;  float bZ2 = cosf(a2) * bR;
 
-        // Pass your maxDrop parameter into the height calculator
-        float h1 = getHemHeight(deg1, maxDrop);
-        float h2 = getHemHeight(deg2, maxDrop);
+            float h1 = getHemHeight(deg1, maxDrop);
+            float h2 = getHemHeight(deg2, maxDrop);
 
-        // --- SMOOTH SHADING IMPLEMENTATION ---
-        // Notice how glNormal3f is called BEFORE every single vertex,
-        // passing the specific angle (a1 or a2) for that exact corner.
+            glNormal3f(sinf(a1), 0.2f, cosf(a1));
+            glTexCoord2f((float)i / segments, 1.0f);
+            glVertex3f(tX1, 0.0f, tZ1);
 
-        // Vertex 1: Top Left
-        glNormal3f(sinf(a1), 0.2f, cosf(a1));
-        glTexCoord2f((float)i / segments, 1.0f);
-        glVertex3f(tX1, 0.0f, tZ1);
+            glNormal3f(sinf(a2), 0.2f, cosf(a2));
+            glTexCoord2f((float)(i + 1) / segments, 1.0f);
+            glVertex3f(tX2, 0.0f, tZ2);
 
-        // Vertex 2: Top Right
-        glNormal3f(sinf(a2), 0.2f, cosf(a2));
-        glTexCoord2f((float)(i + 1) / segments, 1.0f);
-        glVertex3f(tX2, 0.0f, tZ2);
+            glNormal3f(sinf(a2), 0.2f, cosf(a2));
+            glTexCoord2f((float)(i + 1) / segments, 0.0f);
+            glVertex3f(bX2, -h2, bZ2);
 
-        // Vertex 3: Bottom Right (Uses a2)
-        glNormal3f(sinf(a2), 0.2f, cosf(a2));
-        glTexCoord2f((float)(i + 1) / segments, 0.0f);
-        glVertex3f(bX2, -h2, bZ2);
-
-        // Vertex 4: Bottom Left (Uses a1)
-        glNormal3f(sinf(a1), 0.2f, cosf(a1));
-        glTexCoord2f((float)i / segments, 0.0f);
-        glVertex3f(bX1, -h1, bZ1);
+            glNormal3f(sinf(a1), 0.2f, cosf(a1));
+            glTexCoord2f((float)i / segments, 0.0f);
+            glVertex3f(bX1, -h1, bZ1);
+        }
+        glEnd();
     }
+}
+
+void drawRobeBackTrim(float topRadius, float bottomRadius, float maxDrop)
+{
+    // Draws 3 vertical trim strips down the back center of the robe
+    // matching the gold/blue/element layering on the front edges.
+    // Each strip is a narrow quad running from belt to hemline.
+
+    float backAngle = 180.0f * PI / 180.0f; // exact back center
+
+    // How far each strip sits from the back center angle (in radius units)
+    // Gold is outermost, blue inside it, then element colour fills center
+    struct Strip { float rOff; float r; float g; float b; bool useElement; };
+    Strip strips[3] = {
+        { 0.008f, 0.80f, 0.66f, 0.25f, false }, // gold   - outermost
+        { 0.004f, 0.52f, 0.68f, 0.85f, false }, // blue   - middle  
+        { 0.001f, 0.00f, 0.00f, 0.00f, true  }, // element- innermost
+    };
+
+    // Width of each visible strip in angle degrees
+    float stripHalfDeg = 8.0f;  // increase = wider strips
+
+    for (int s = 0; s < 3; s++)
+    {
+        if (strips[s].useElement)
+            applyElementColour();
+        else
+            glColor3f(strips[s].r, strips[s].g, strips[s].b);
+
+        float r = bottomRadius + strips[s].rOff;
+
+        // Draw a narrow arc of quads centred at 180 degrees back
+        int   segs = 16;
+        float spanDeg = stripHalfDeg * 2.0f * (1.0f - (float)s * 0.3f); // gold widest
+        float stepDeg = spanDeg / segs;
+        float startDeg = 180.0f - spanDeg * 0.5f;
+
+        glBegin(GL_QUADS);
+        for (int i = 0; i < segs; i++)
+        {
+            float d1 = startDeg + i * stepDeg;
+            float d2 = startDeg + (i + 1) * stepDeg;
+            float a1 = d1 * PI / 180.0f;
+            float a2 = d2 * PI / 180.0f;
+
+            float tR = topRadius + strips[s].rOff;
+
+            float tX1 = sinf(a1) * tR;   float tZ1 = cosf(a1) * tR;
+            float tX2 = sinf(a2) * tR;   float tZ2 = cosf(a2) * tR;
+            float bX1 = sinf(a1) * r;    float bZ1 = cosf(a1) * r;
+            float bX2 = sinf(a2) * r;    float bZ2 = cosf(a2) * r;
+
+            float h1 = getHemHeight(d1, maxDrop);
+            float h2 = getHemHeight(d2, maxDrop);
+
+            glNormal3f(sinf(a1), 0.1f, cosf(a1));
+            glVertex3f(tX1, 0.0f, tZ1);
+            glNormal3f(sinf(a2), 0.1f, cosf(a2));
+            glVertex3f(tX2, 0.0f, tZ2);
+            glNormal3f(sinf(a2), 0.1f, cosf(a2));
+            glVertex3f(bX2, -h2, bZ2);
+            glNormal3f(sinf(a1), 0.1f, cosf(a1));
+            glVertex3f(bX1, -h1, bZ1);
+        }
+        glEnd();
+    }
+}
+
+// ============================================================
+//  Custom Geometry: Asymmetric Front Apron (Scale Armor)
+// ============================================================
+void drawAsymmetricApron()
+{
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 0.0f, 1.0f);
+
+    // Top Right (Tucked under the belt)
+    glTexCoord2f(1.0f, 1.0f);
+    glVertex3f(0.18f, 0.0f, 0.0f);
+
+    // Top Left (Tucked under the belt)
+    glTexCoord2f(0.0f, 1.0f);
+    glVertex3f(-0.18f, 0.0f, 0.0f);
+
+    // Bottom Left (The longest point plunging downward)
+    // UV is shifted slightly (0.08f) so the texture doesn't warp
+    glTexCoord2f(0.08f, 0.0f);
+    glVertex3f(-0.15f, -0.85f, 0.0f);
+
+    // Bottom Right (Sweeps dramatically upwards and inwards)
+    // UV is calculated mathematically to match the cut
+    glTexCoord2f(0.64f, 0.47f);
+    glVertex3f(0.05f, -0.45f, 0.0f);
+
     glEnd();
+}
+
+// ============================================================
+//  Custom Geometry: Single 3D Teardrop Scale
+// ============================================================
+void draw3DScale()
+{
+    glPushMatrix();
+    glScalef(0.06f, 0.12f, 0.02f);
+
+    bool useScaleTex = (texMode == 0 && texScale != 0);
+
+    if (useScaleTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texScale);
+    }
+
+    gluSphere(quad, 0.5f, 10, 10);
+
+    if (useScaleTex) glDisable(GL_TEXTURE_2D);
+    glPopMatrix();
+}
+
+// ============================================================
+//  Custom Geometry: Cascading Scale Cluster
+// ============================================================
+void drawScaleCluster()
+{
+    //glColor3f(0.50f, 0.55f, 0.62f);
+    glColor3f(1.0f, 1.0f, 1.0f);
+
+    // Draw 4 rows of overlapping scales
+    for (int row = 0; row < 4; row++)
+    {
+        float yDrop = -0.08f * row;      // Drops lower each row
+        float zPush = 0.0075f * row;      // Pushes outwards slightly so they overlap nicely
+
+        // Alternate between 3 scales and 2 scales per row to interlock them
+        int numScales = (row % 2 == 0) ? 3 : 2;
+        float xStart = (numScales == 3) ? -0.06f : -0.03f;
+
+        for (int col = 0; col < numScales; col++)
+        {
+            glPushMatrix();
+            glTranslatef(xStart + (col * 0.06f), -0.05f + yDrop, 0.01f + zPush);
+
+            // Tilt the bottom of the scale slightly outward
+            glRotatef(10.0f, 1.0f, 0.0f, 0.0f);
+
+            // Fan them out slightly depending on which side they are on
+            float fanAngle = (xStart + (col * 0.06f)) * 100.0f;
+            glRotatef(-fanAngle, 0.0f, 0.0f, 1.0f);
+
+            draw3DScale();
+            glPopMatrix();
+        }
+    }
 }
 
 // ============================================================
@@ -1120,6 +1664,8 @@ void drawOpenRobe(float topRadius, float bottomRadius, float maxDrop)
 // ============================================================
 void drawTorso()
 {
+    bool useRobeTex = (texMode == 0 && texRobe != 0);
+
     glPushMatrix();
 
     // 1. Base Tunic (Upper Body V-Taper Cylinder)
@@ -1139,68 +1685,101 @@ void drawTorso()
     gluDisk(quad, 0.0f, 0.38f, 32, 1);
     glPopMatrix();
 
-    // 2. The V-Neck Collar
+    // Flat V-Neck Collar on the chest
     glColor3f(0.85f, 0.87f, 0.90f);
     glPushMatrix();
-    glTranslatef(-0.10f, 2.47f, 0.19f);
+    glTranslatef(-0.08f, 2.46f, 0.20f);
     glRotatef(35.0f, 0.0f, 0.0f, 1.0f);
     glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
-    drawPanel(0.04f, 0.12f, 0.0f);
+    drawPanel(0.04f, 0.10f, 0.0f);
     glPopMatrix();
 
     glPushMatrix();
-    glTranslatef(0.10f, 2.47f, 0.19f);
+    glTranslatef(0.08f, 2.46f, 0.20f);
     glRotatef(-35.0f, 0.0f, 0.0f, 1.0f);
     glRotatef(15.0f, 1.0f, 0.0f, 0.0f);
-    drawPanel(0.04f, 0.12f, 0.0f);
+    drawPanel(0.04f, 0.10f, 0.0f);
     glPopMatrix();
 
-    // 3. Chest Medallion
+    // Chest Medallion
     glColor3f(0.75f, 0.78f, 0.82f);
     glPushMatrix();
-    glTranslatef(0.0f, 2.37f, 0.20f);
+    glTranslatef(0.0f, 2.40f, 0.21f);
     glScalef(1.0f, 1.0f, 0.3f);
     gluSphere(quad, 0.07f, 12, 12);
     glPopMatrix();
 
-    //// Chest Armour Plate (Pulled back)
-    //bool useArmourTex = (texMode == 0 && texArmour != 0);
-    //if (useArmourTex) {
-    //    glEnable(GL_TEXTURE_2D);
-    //    glBindTexture(GL_TEXTURE_2D, texArmour);
-    //    glColor3f(1.0f, 1.0f, 1.0f);
-    //}
-    //else {
-    //    glColor3f(0.60f, 0.65f, 0.72f);
-    //}
+    // 2. Flipped High Collar (Single Banded Layer)
+    glPushMatrix();
+    glTranslatef(0.0f, 2.45f, 0.0f);
+    glRotatef(5.0f, 1.0f, 0.0f, 0.0f);
 
-    //glPushMatrix();
-    //glTranslatef(0.0f, 2.25f, 0.18f); // <--- Z brought back to 0.18f
-    //glRotatef(10.0f, 1.0f, 0.0f, 0.0f);
-    //useArmourTex ? drawPanelTextured(0.22f, 0.25f, 0.0f) : drawPanel(0.22f, 0.25f, 0.0f);
-    //glPopMatrix();
-    //if (useArmourTex) glDisable(GL_TEXTURE_2D);
+    drawFlippedCollar(); // Automatically draws White -> Blue -> Gold!
 
-    //// Dynamic Scale Armour (Pulled back)
-    //glColor3f(0.55f, 0.60f, 0.68f);
-    //for (int row = 0; row < 3; row++) {
-    //    for (int col = -1; col <= 1; col++) {
-    //        // Z base pulled back from 0.21f to 0.155f
-    //        drawScale(col * 0.13f, 2.10f + row * 0.13f, 0.155f + (row * 0.015f));
-    //    }
-    //}
+    glPopMatrix();
 
-    // 4. Layered Shoulder Pads (Thicker and wider)
+    // Base Shoulder Joints (Spheres)
     glColor3f(0.60f, 0.65f, 0.75f);
     for (int side = -1; side <= 1; side += 2)
     {
         glPushMatrix();
-        glTranslatef(side * 0.39f, 2.45f, 0.0f);
+        glTranslatef(side * 0.36f, 2.40f, 0.0f);
         glRotatef(side * -25.0f, 0.0f, 0.0f, 1.0f);
-        glScalef(1.2f, 0.8f, 1.2f);
-        gluSphere(quad, 0.15f, 16, 12);
+        glScalef(1.0f, 0.8f, 1.0f);
+        gluSphere(quad, 0.07f, 16, 12);
         glPopMatrix();
     }
+
+    // 4a. Horizontal Wing Pauldrons (Parallel to collarbone, covering sleeves)
+    for (int side = -1; side <= 1; side += 2)
+    {
+        glPushMatrix();
+        // Tucked tightly inwards against the flipped collar (0.16f)
+        // Sitting exactly at collarbone height (2.56f)
+        glTranslatef(side * 0.16f, 2.56f, 0.0f);
+
+        // 1. Point the plate directly OUTWARD over the top of the sleeves
+        glRotatef(side * 90.0f, 0.0f, 1.0f, 0.0f);
+
+        // Just a tiny 5-degree sweep backward to match his upright posture.
+        glRotatef(5.0f, 1.0f, 0.0f, 0.0f);
+
+        // Draw Gold Trim Base 
+        glPushMatrix();
+        glTranslatef(0.0f, -0.015f, 0.0f);
+        glColor3f(0.80f, 0.68f, 0.28f);
+        drawWingPauldron(0.015f);
+        glPopMatrix();
+
+        // Draw Main Element Plate
+        applyElementColour();
+        if (useRobeTex) {
+            glEnable(GL_TEXTURE_2D);
+            glBindTexture(GL_TEXTURE_2D, texRobe);
+        }
+        glPushMatrix();
+        glTranslatef(0.0f, 0.01f, 0.0f);
+        drawWingPauldron(0.0f);
+        glPopMatrix();
+
+        if (useRobeTex) glDisable(GL_TEXTURE_2D);
+        glPopMatrix();
+    }
+    
+    // 4b. Shoulder Extensions (Fused Front & Back)
+    glPushMatrix();
+
+    applyElementColour(); // Matches the pauldron color perfectly
+    bool useRobeTexExt = (texMode == 0 && texRobe != 0);
+    if (useRobeTexExt) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texRobe);
+    }
+
+    drawShoulderExtensions(); // Drawn only once!
+
+    if (useRobeTexExt) glDisable(GL_TEXTURE_2D);
+    glPopMatrix();
 
     // 5. The Belt
     glColor3f(0.72f, 0.60f, 0.30f); // Gold
@@ -1214,7 +1793,6 @@ void drawTorso()
     // 6. "Wuxia Hanfu" Lower Robes (Cape-like Skirt)
     // Element Colour 'C' switch
     applyElementColour();
-    bool useRobeTex = (texMode == 0 && texRobe != 0);
     if (useRobeTex) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texRobe);
@@ -1230,18 +1808,40 @@ void drawTorso()
 
     glScalef(1.0f, 1.0f, 0.50f);
     drawOpenRobe(0.29f, 0.55f, 1.40f);
+    drawRobeBackTrim(0.29f, 0.55f, 1.40f);
     glPopMatrix();
     if (useRobeTex) glDisable(GL_TEXTURE_2D);
 
     // 7. Front "Apron" (The overlapping scale armor flap)
-    glColor3f(0.75f, 0.78f, 0.82f); // Metallic silver/grey
     glPushMatrix();
-    glTranslatef(0.0f, 1.85f, 0.145f);   // Front edge of belt
+    glTranslatef(0.0f, 2.28f, 0.08f);   // Front edge of belt
     glRotatef(-5.0f, 1.0f, 0.0f, 0.0f); // Very slight forward tilt over the legs
-    // Instead of drawing 50 individual scales, we draw one solid panel for now.
-    // When Member 3 maps the texture later, the 2D image will make it look like scales!
     glTranslatef(0.0f, -0.4f, 0.0f);
-    drawPanel(0.18f, 0.4f, 0.0f);
+
+    // --- LAYER 1: Translucent Textured Apron ---
+    // Enable blending for transparency
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+    glColor4f(1.0f, 1.0f, 1.0f, 0.85); // Silver, 0.85 opacity
+
+    // Binding apron texture
+    bool useApronTex = (texMode == 0 && texApron != 0);
+    if (useApronTex) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texApron);
+    }
+
+    drawAsymmetricApron();
+
+    if (useApronTex) glDisable(GL_TEXTURE_2D); // Unbind
+
+    // Turn off blending so the rest of the body is solid
+    glDisable(GL_BLEND);
+
+    // --- LAYER 2: The 3D Dark Scale Cluster ---
+    drawScaleCluster();
+
     glPopMatrix();
 
     glPopMatrix();
@@ -1278,15 +1878,15 @@ void drawCharacter()
     glColor3f(0.12f, 0.12f, 0.16f); // dark trousers
     // Left leg
     glPushMatrix();
-    glTranslatef(-0.14f, 1.10f, 0.0f);
+    glTranslatef(-0.14f, 0.3f, 0.0f);
     glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-    gluCylinder(quad, 0.10f, 0.09f, 0.85f, 10, 4);
+    gluCylinder(quad, 0.10f, 0.09f, 1.85f, 10, 4);
     glPopMatrix();
     // Right leg
     glPushMatrix();
-    glTranslatef(0.14f, 1.10f, 0.0f);
+    glTranslatef(0.14f, 0.3f, 0.0f);
     glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-    gluCylinder(quad, 0.10f, 0.09f, 0.85f, 10, 4);
+    gluCylinder(quad, 0.10f, 0.09f, 1.85f, 10, 4);
     glPopMatrix();
 
     // Foot / sandal blocks
@@ -1400,7 +2000,7 @@ void drawCharacter()
     // Right arm: interactive + attack animation
     drawArm(armAngle + attackArmOffset, 1.0f);
     // Left arm: mirrored, slight default drape
-    drawArm(10.0f, -1.0f);
+    drawArm(armAngle + attackArmOffset, -1.0f);
 
     // ================================================
     //  NECK + HEAD
@@ -1414,10 +2014,13 @@ void drawCharacter()
     glPopMatrix();
 
     // Head
-    glColor3f(0.84f, 0.77f, 0.70f);
+    glColor3f(1.0f, 1.0f, 1.0f);
     glPushMatrix();
     glTranslatef(0.0f, 2.80f, 0.0f);
+    glScalef(0.90f, 1.25f, 0.95f); 
+
     gluSphere(quad, 0.22f, 14, 12);
+
     glPopMatrix();
 
     // Hair bun
@@ -1443,20 +2046,11 @@ void drawCharacter()
     //  HALO RING  (always spinning, gold)
     // ================================================
     glPushMatrix();
-    glTranslatef(0.0f, 3.15f, 0.0f);
-    glRotatef(haloAngle, 0.0f, 1.0f, 0.0f); // spin on Y
-    glRotatef(15.0f, 1.0f, 0.0f, 0.0f);     // slight tilt for 3D look
+    glTranslatef(0.0f, 2.50, -0.45f);
+    glRotatef(haloAngle, 0.0f, 0.0f, 1.0f); // spin on Z
+    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);     // slight tilt for 3D look
     drawHalo();
     glPopMatrix();
-
-    // ================================================
-    //  FLOATING DAGGERS  (Member C: expand here)
-    //  3 daggers orbit at different angles
-    // ================================================
-    // Dagger orbits use haloAngle so they move with time
-    //drawDagger(haloAngle, 0.65f, true);   // red
-    //drawDagger(haloAngle + 120.0f, 0.65f, false);  // white
-    //drawDagger(haloAngle + 240.0f, 0.65f, true);   // red
 
     // ================================================
     //  FLOATING SWORDS
@@ -1793,15 +2387,26 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow)
 
     // --- One-time OpenGL setup ---
     glEnable(GL_DEPTH_TEST);
+
+    glEnable(GL_NORMALIZE); //To prevent spheres with z-scaled have broken normals
+
+    quad = gluNewQuadric();
+    gluQuadricDrawStyle(quad, GLU_FILL);
+    gluQuadricNormals(quad, GLU_SMOOTH);
+    gluQuadricTexture(quad, GL_TRUE);
+
     quad = gluNewQuadric();
     gluQuadricDrawStyle(quad, GLU_FILL);
     gluQuadricNormals(quad, GLU_SMOOTH);  // essential for lighting
+    gluQuadricTexture(quad, GL_TRUE); //allow textures map onto cylinders and spheres
 
     // Load BMP textures 
     // App runs fine without them - just untextured
     glEnable(GL_TEXTURE_2D);
     texRobe = loadBMP("Assets/robe_fabric.bmp");
     texArmour = loadBMP("Assets/armour_metal.bmp");
+    texApron = loadBMP("Assets/apron.bmp");
+    texScale = loadBMP("Assets/scale.bmp");
     glDisable(GL_TEXTURE_2D);
 
     setLighting();
