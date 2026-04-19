@@ -102,11 +102,7 @@ float ultimateTimer = 0.0f;
 int   currentUltimateIndex = -1; // Tracks which sword is currently being drawn
 
 // ============================================================
-//  Texture  (Practical 7)
-//  Two BMP textures: fabric for robe, metal for armour
-//  Place these .bmp files in the same folder as your .exe
-//    robe_fabric.bmp   - any white/silver fabric image
-//    armour_metal.bmp  - any metal/steel image
+//  Texture 
 // ============================================================
 GLuint texRobe = 0;
 GLuint texLapel = 0;
@@ -163,7 +159,7 @@ GLuint loadBMP(const char* filename)
 }
 
 // ============================================================
-//  Shadow  (Practical 8 - squish projection shadow on y=0)
+//  Shadow  (squish projection shadow on y=0)
 // ============================================================
 GLfloat lightPos[4] = { 5.0f, 10.0f, 8.0f, 0.0f };
 bool    shadowOn = true;   // X key toggles shadow 
@@ -171,7 +167,7 @@ bool    isDrawingShadow = false;  // Internal flag to prevent recursion when dra
 
 void buildShadowMatrix(GLfloat m[16], float lx, float ly, float lz)
 {
-    // Plane y=0, squish matrix from Practical 8 notes (column-major)
+    // Plane y=0, squish matrix
     m[0] = ly;  m[4] = -lx;  m[8] = 0;   m[12] = 0;
     m[1] = 0;   m[5] = 0;   m[9] = 0;   m[13] = 0;
     m[2] = 0;   m[6] = -lz;  m[10] = ly;  m[14] = 0;
@@ -272,14 +268,14 @@ void setLighting()
         return;
     }
 
-    // 1. AMBIENT: Soft sky-blue bounce light for the shadows
-    GLfloat ambLight[] = { 0.35f, 0.38f, 0.45f, 1.0f };
+    // 1. AMBIENT: Cool purple-tinted shadows (matches the twilight sky)
+    GLfloat ambLight[] = { 0.25f, 0.22f, 0.30f, 1.0f };
 
-    // 2. DIFFUSE: Bright, slightly warm golden sunlight hitting the front
-    GLfloat diffLight[] = { 1.00f, 0.95f, 0.85f, 1.0f };
+    // 2. DIFFUSE: Strong, warm golden-orange sunlight
+    GLfloat diffLight[] = { 1.00f, 0.70f, 0.40f, 1.0f };
 
-    // 3. SPECULAR: A crisp, warm shine for metallic edges
-    GLfloat specLight[] = { 0.30f, 0.30f, 0.25f, 1.0f };
+    // 3. SPECULAR: Warm highlight
+    GLfloat specLight[] = { 0.40f, 0.30f, 0.10f, 1.0f };
 
     glLightfv(GL_LIGHT0, GL_AMBIENT, ambLight);
     glLightfv(GL_LIGHT0, GL_DIFFUSE, diffLight);
@@ -356,7 +352,7 @@ void applyCamera()
 }
 
 // ============================================================
-//  Draw a quad panel WITH texture coordinates  (Practical 7)
+//  Draw a quad panel WITH texture coordinates
 //  w=half-width, h=half-height, z=depth offset
 //  Call glBindTexture before this, glDisable(GL_TEXTURE_2D) after.
 // ============================================================
@@ -2429,38 +2425,45 @@ void drawArm(float shoulderAngle, float mirror, bool castBlend, float spreadAngl
     gluSphere(quad, 0.08f, 10, 8);
     glPopMatrix();
 
-    // 4. Lower arm (Emerges cleanly from the front slit)
+    // 4. Lower arm
     glPushMatrix();
-    glScalef(0.7f, 1.0f, 1.05f);
+
+    // Move to the elbow joint
     glTranslatef(0.0f, -0.30f, 0.0f);
 
-    // During Naruto sprint: straighten the elbow completely
-    // Normal: -15 degrees (slight natural bend)
-    // Sprint:  +20 degrees (arm fully extended backward)
+    // --- ELBOW BEND LOGIC ---
+    // Smoothly transition from a natural -15 bend to a +20 hyperextended Naruto sprint
     float elbowAngle = -15.0f;
-    if (isSprinting && walkBlend > 0.0f)
-        elbowAngle = 20.0f * walkBlend;  // smoothly straightens as sprint kicks in
+    if (isSprinting && walkBlend > 0.0f) {
+        elbowAngle = -15.0f + (0.0f * walkBlend);
+    }
 
     glRotatef(elbowAngle, 1.0f, 0.0f, 0.0f);
+
+    // --- 4a. DRAW GAUNTLET ---
+    glPushMatrix();
+    glScalef(0.7f, 1.0f, 1.05f); // Apply the arm thickness scale ONLY to the gauntlet
     glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
     drawGauntlet(0.08f, 0.065f, 0.40f, mirror);
-    glPopMatrix(); // End lower arm
+    glPopMatrix();
 
-    // 5. Hand / Wrist
+    // --- 5. DRAW HAND / WRIST ---
     glPushMatrix();
-    // Move to the end of the lower arm
-    glTranslatef(0.0f, -0.74f, 0.13f);
+    // Translate precisely to the end of the 0.40f long gauntlet
+    glTranslatef(0.0f, -0.44f, 0.0f);
 
-    // Tilt the hand up slightly so it flows naturally from the forearm
-    glRotatef(160.0f, 1.0f, 0.0f, 0.0f);
+    // Tilt the hand so it aligns naturally with the new forearm angle
+    glRotatef(175.0f, 1.0f, 0.0f, 0.0f);
 
-    // Twist the wrist inwards so his palms face his body
+    // Apply your Q/E palm twisting!
     glRotatef(mirror * (-80.0f + palmAngle), 0.0f, 1.0f, 0.0f);
-    
+
     glScalef(0.8f, 0.8f, 0.8f);
     drawHand(mirror, castBlend);
 
-    glPopMatrix();
+    glPopMatrix(); // End hand
+
+    glPopMatrix(); // End lower arm system
 
     glPopMatrix(); // End whole arm
 }
@@ -2933,28 +2936,32 @@ void drawRobeBackTrim(float topRadius, float bottomRadius, float maxDrop)
 // ============================================================
 //  Custom Geometry: Asymmetric Front Apron (Scale Armor)
 // ============================================================
-void drawAsymmetricApron()
+void drawAsymmetricApron(float swingZ = 0.0f)
 {
     glBegin(GL_QUADS);
-    glNormal3f(0.0f, 0.0f, 1.0f);
 
-    // Top Right (Tucked under the belt)
+    // Tilt the normal upwards slightly as it bends so the lighting stays accurate
+    float ny = swingZ / 0.85f;
+    float len = sqrtf(ny * ny + 1.0f);
+    glNormal3f(0.0f, ny / len, 1.0f / len);
+
+    // Top Right (Tucked under the belt - Z stays at 0.0!)
     glTexCoord2f(1.0f, 1.0f);
     glVertex3f(0.18f, 0.0f, 0.0f);
 
-    // Top Left (Tucked under the belt)
+    // Top Left (Tucked under the belt - Z stays at 0.0!)
     glTexCoord2f(0.0f, 1.0f);
     glVertex3f(-0.18f, 0.0f, 0.0f);
 
-    // Bottom Left (The longest point plunging downward)
-    // UV is shifted slightly (0.08f) so the texture doesn't warp
+    // Bottom Left (Plunging downward)
+    // We push the Z coordinate outward over the thigh!
     glTexCoord2f(0.08f, 0.0f);
-    glVertex3f(-0.15f, -0.85f, 0.0f);
+    glVertex3f(-0.15f, -0.85f, swingZ);
 
-    // Bottom Right (Sweeps dramatically upwards and inwards)
-    // UV is calculated mathematically to match the cut
+    // Bottom Right (Sweeps upwards and inwards)
+    // Because it is shorter (-0.45), we scale the push so the fabric stays flat
     glTexCoord2f(0.64f, 0.47f);
-    glVertex3f(0.05f, -0.45f, 0.0f);
+    glVertex3f(0.05f, -0.45f, swingZ * (0.45f / 0.85f));
 
     glEnd();
 }
@@ -2983,30 +2990,36 @@ void draw3DScale()
 // ============================================================
 //  Custom Geometry: Cascading Scale Cluster
 // ============================================================
-void drawScaleCluster()
+void drawScaleCluster(float swingZ = 0.0f)
 {
-    //glColor3f(0.50f, 0.55f, 0.62f);
     glColor3f(1.0f, 1.0f, 1.0f);
 
-    // Draw 4 rows of overlapping scales
     for (int row = 0; row < 4; row++)
     {
-        float yDrop = -0.08f * row;      // Drops lower each row
-        float zPush = 0.0075f * row;      // Pushes outwards slightly so they overlap nicely
+        float yDrop = -0.08f * row;
+        float currentY = -0.05f + yDrop;
 
-        // Alternate between 3 scales and 2 scales per row to interlock them
+        // INTERPOLATE THE BEND:
+        // Find what percentage of the apron length (0.85f) this row is at,
+        // and push the scales out exactly that much!
+        float rowSwingZ = swingZ * (fabsf(currentY) / 0.85f);
+
+        // Tilt the scales so they lie flat against the bent fabric
+        float bendAngle = swingZ * 30.0f;
+
+        float zPush = 0.0075f * row + rowSwingZ;
+
         int numScales = (row % 2 == 0) ? 3 : 2;
         float xStart = (numScales == 3) ? -0.06f : -0.03f;
 
         for (int col = 0; col < numScales; col++)
         {
             glPushMatrix();
-            glTranslatef(xStart + (col * 0.06f), -0.05f + yDrop, 0.01f + zPush);
+            glTranslatef(xStart + (col * 0.06f), currentY, 0.01f + zPush);
 
-            // Tilt the bottom of the scale slightly outward
-            glRotatef(10.0f, 1.0f, 0.0f, 0.0f);
+            // Add the bend angle to the base 10-degree scale tilt
+            glRotatef(10.0f - bendAngle, 1.0f, 0.0f, 0.0f);
 
-            // Fan them out slightly depending on which side they are on
             float fanAngle = (xStart + (col * 0.06f)) * 100.0f;
             glRotatef(-fanAngle, 0.0f, 0.0f, 1.0f);
 
@@ -3358,7 +3371,7 @@ void drawTorso()
     // Walking Billow and bouncing animation
     if (walkBlend > 0.0f) {
         // During sprint: robe is lifted much more to match torso and legs
-        float baseWind = isSprinting ? -55.0f : -15.0f;  // sprint lifts robe hard
+        float baseWind = isSprinting ? -55.0f : -20.0f;  // sprint lifts robe hard
         float windResistance = -baseWind * walkBlend;
         float stepBounce = sinf(walkTimer * 2.0f) * (isSprinting ? 12.0f : 2.5f) * walkBlend;
         robeXRot += (windResistance + stepBounce);
@@ -3380,33 +3393,43 @@ void drawTorso()
 
     // 7. Front "Apron" (The overlapping scale armor flap)
     glPushMatrix();
-    glTranslatef(0.0f, 2.28f, 0.09f);   // Front edge of belt
-    glRotatef(-5.0f, 1.0f, 0.0f, 0.0f); // Very slight forward tilt over the legs
+
+    // Kept your original correct positioning!
+    glTranslatef(0.0f, 2.28f, 0.09f);
+    glRotatef(-5.0f, 1.0f, 0.0f, 0.0f);
     glTranslatef(0.0f, -0.4f, 0.0f);
 
+    // Calculate how far out the bottom vertices should bend
+    float swingZ = 0.0f;
+    if (walkBlend > 0.0f) {
+        // Sprinting pushes the fabric out up to 0.35 units, walking pushes it 0.12 units
+        swingZ = fabsf(sinf(walkTimer)) * (isSprinting ? 0.75f : 0.20f) * walkBlend;
+    }
+    if (isJumping) {
+        swingZ = charY * 0.3f; // Pushes out aggressively as he tucks his knees
+        if (swingZ > 0.35f) swingZ = 0.35f; // Clamp to prevent glitching
+    }
+
     // --- LAYER 1: Translucent Textured Apron ---
-    // Enable blending for transparency
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     glColor4f(1.0f, 1.0f, 1.0f, 0.85); // Silver, 0.85 opacity
 
-    // Binding apron texture
     bool useApronTex = (texMode == 0 && texApron != 0);
     if (useApronTex) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texApron);
     }
 
-    drawAsymmetricApron();
+    // Pass the calculated bend into the geometry!
+    drawAsymmetricApron(swingZ);
 
-    if (useApronTex) glDisable(GL_TEXTURE_2D); // Unbind
-
-    // Turn off blending so the rest of the body is solid
+    if (useApronTex) glDisable(GL_TEXTURE_2D);
     glDisable(GL_BLEND);
 
     // --- LAYER 2: The 3D Dark Scale Cluster ---
-    drawScaleCluster();
+    drawScaleCluster(swingZ);
 
     glPopMatrix();
 
@@ -3849,7 +3872,7 @@ void drawCharacter()
         float kneeWave = (side == 1) ? -cosf(walkTimer) : cosf(walkTimer);
         if (kneeWave > 0.0f) {
             // Naruto run: much sharper knee bend (up to 90 degrees)
-            float kneeBend = isSprinting ? 90.0f : 50.0f;
+            float kneeBend = isSprinting ? 90.0f : 40.0f;
             kneeAngle = kneeWave * kneeBend * walkBlend;
         }
 
@@ -4357,12 +4380,42 @@ void display()
         if (haloAngle >= 360.0f) haloAngle -= 360.0f;
     }
 
-    // --- Clear buffers ---
+    // 1. Clear everything to a neutral base
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glClearColor(0.08f, 0.08f, 0.12f, 1.0f); // dark scene background
 
-    // --- Set up modelview ---
+    // 2. DRAW THE SMOOTH SKY GRADIENT (Background)
+    // We use Ortho mode to draw a flat rectangle that fills the whole screen
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+    glLoadIdentity();
+    glOrtho(-1, 1, -1, 1, -1, 1);
+
     glMatrixMode(GL_MODELVIEW);
+    glPushMatrix();
+    glLoadIdentity();
+
+    glPushAttrib(GL_ENABLE_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_DEPTH_TEST); // Ensures the sky is behind everything
+
+    glBegin(GL_QUADS);
+    // TOP: Beautiful Sky Blue
+    glColor3f(0.45f, 0.65f, 0.85f);
+    glVertex2f(-1.0f, 1.0f);
+    glVertex2f(1.0f, 1.0f);
+
+    // BOTTOM: Soft Sunset Orange (Matches your image's hazy horizon)
+    glColor3f(1.00f, 0.75f, 0.45f);
+    glVertex2f(1.0f, -1.0f);
+    glVertex2f(-1.0f, -1.0f);
+    glEnd();
+
+    glPopAttrib();
+    glPopMatrix();
+    glMatrixMode(GL_PROJECTION);
+    glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
+
     glLoadIdentity();
     applyCamera();
 
@@ -4372,7 +4425,17 @@ void display()
     if (lightOn)
         glLightfv(GL_LIGHT0, GL_POSITION, lightPos);
 
+    // --- MATCHING SKY FOG ---
+    GLfloat sunsetFog[] = { 1.00f, 0.75f, 0.45f, 1.0f };
+    glEnable(GL_FOG);
+    glFogi(GL_FOG_MODE, GL_LINEAR);
+    glFogfv(GL_FOG_COLOR, sunsetFog);
+
+    glFogf(GL_FOG_START, 15.0f);  // Crisp around the character
+    glFogf(GL_FOG_END, 150.0f);    // Fades out into the bright sky
+
     drawGround();
+    glDisable(GL_FOG);
 
     // ---- Shadow 
     if (shadowOn)
@@ -4454,7 +4517,7 @@ LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam
             PostQuitMessage(0);
             break;
 
-            // Projection toggle  (Practical 5)
+        // Projection toggle
         case 'O':
             usePersp = false;
             setProjection();
@@ -4464,7 +4527,7 @@ LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam
             setProjection();
             break;
 
-            // Right arm pose  (Practical 3 - isolated transform)
+        // Right arm pose
         case VK_UP:
             armAngle -= 5.0f;
             if (armAngle < -90.0f) armAngle = -90.0f;
@@ -4474,7 +4537,7 @@ LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam
             if (armAngle > 30.0f) armAngle = 30.0f;
             break;
 
-            // Animations
+        // Animations
         case 0x31: // 1 - toggle idle
             idleOn = !idleOn;
             break;
@@ -4503,10 +4566,10 @@ LRESULT WINAPI WindowProcedure(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam
         case 'C':
             robeColour = (robeColour + 1) % 4;
             break;
-        case 'T':   // cycle texture mode (Practical 7)
+        case 'T':   // cycle texture mode
             texMode = (texMode + 1) % 2;
             break;
-        case 'X':   // toggle shadow (Practical 8)
+        case 'X':   // toggle shadow
             shadowOn = !shadowOn;
             break;
         case 'L':
