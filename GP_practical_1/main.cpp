@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 //  Gu Yin - BMCS2173 Graphics Programming Assignment
 //
 //  CONTROLS:
@@ -2954,7 +2954,7 @@ void drawHairStrands() {
     // =========================================================
     // PROCEDURAL CROWN & FRONT BANGS
     // =========================================================
-    int numChunks = 36;         
+    int numChunks = 36;
     float startAngle = 0.0f;
     float endAngle = 360.0f;
 
@@ -5138,7 +5138,7 @@ void drawCharacter()
         robeColour = actualRobeColour;
     }
 
-    // phases 1, 2: nothing drawn here � swords are hidden
+    // phases 1, 2: nothing drawn here — swords are hidden
     // phases 3, 4: drawSummonSwords() handles it below
 
     glPopMatrix();

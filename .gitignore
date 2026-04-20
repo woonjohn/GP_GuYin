@@ -361,3 +361,8 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+/GP_practical_1/Assets/face.bmp
+/GP_practical_1/Assets/gauntlet1.bmp
+/GP_practical_1/Assets/robe1.bmp
+/GP_practical_1/Assets/robe2.bmp
+/GP_practical_1/Assets/robe_fabric.bmp
